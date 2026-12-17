@@ -200,6 +200,20 @@ button.meetcard:disabled{opacity:.87}
 .guide b{color:#55438d;font-size:13px}
 .guide p{font-size:14px}
 .guide .pic{--portrait:#ffda97}
+.stage-help{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-top:9px}
+.relationship{list-style:none;padding:0;margin:0 0 16px;counter-reset:step}
+.relationship li{position:relative;counter-increment:step;padding-left:38px}
+.relationship li+li{margin-top:14px}
+.relationship li:before{
+ content:counter(step);position:absolute;left:0;top:0;display:grid;place-items:center;
+ width:26px;height:26px;border-radius:50%;background:#e5ddfa;color:#51448f;font:bold 14px var(--mono)
+}
+.relationship li:not(:last-child):after{content:"";position:absolute;left:12px;top:30px;bottom:-10px;border-left:2px dotted #bfaddb}
+.relationship b{color:#51448f;font-size:16px}
+.relationship .badge{margin-left:8px;vertical-align:2px}
+.relationship [aria-current] b{color:#aa2e59}
+.relationship [aria-current]:before{color:#fff;background:#bc365f}
+.relationship p{margin:3px 0 0;font-size:14px}
 .match{padding:16px 20px}
 .match-profile{display:grid;grid-template-columns:auto 1fr minmax(210px,42%)}
 .requirements{border-top:1px dashed #b9a49b;padding-top:11px;margin-top:12px;display:flex;align-items:center;gap:14px;font-size:13px;flex-wrap:wrap}
@@ -1963,8 +1977,25 @@ function listBoard(){
  }).join('')}</div>
  <div class="dock"><div><strong>${n} <small> / 3人</small></strong><small>　7日経過</small></div>${key('meet',n<min?'あと'+(min-n)+'人選ぶ':'お見合いに進む '+icon('next'),'',n<min)}</div>`
 }
+function relationshipSteps(){
+ const dates=s&&s.phase!=='end'?active(s):[];
+ let step=-1;
+ if(s?.won||s?.phase==='engaged')step=3;
+ else if(dates.length)step=dates.some(steady)?2:1;
+ else if(['board','meet'].includes(s?.phase))step=0;
+ const stages=[
+  ['お見合い','初めて二人で会う機会です。お互いに「また会いたい」と返事をすると、仮交際が始まります。'],
+  ['仮交際','デートを重ねて、恋人としてお付き合いしたいかを確かめる期間です。複数の方と並行して会えます。'],
+  ['真剣交際','一人に決めて、二人で結婚を考える期間です。ほかの方との仮交際は終わります。住まいやお金のことも話してみましょう。'],
+  ['婚約','プロポーズを経て、二人で結婚を約束すること。このゲームでは、ここがゴールです。']
+ ];
+ return `<ol class="relationship">${stages.map(([name,text],i)=>
+  `<li${step===i?' aria-current="step"':''}><b>${name}</b>${step===i?badge('今ここ','rose'):''}<p>${text}</p></li>`
+ ).join('')}</ol>`
+}
 function meets(){
- return `<div class="narrow">${title('FIRST MEETING　／　お見合い報告','もう一度、会いたい人は？','お見合いは自動で終了。仮交際を希望する人を選んで、仲人に返事を送ります。')}
+ return `<div class="narrow">${title('FIRST MEETING　／　お見合い報告','もう一度、会いたい人は？','相手を選んで、仲人に返事を送りましょう。')}
+ ${guide('お互いに「また会いたい」と答えたら仮交際へ。恋人になる前に、デートで相性を確かめる期間です。複数の方と会っても大丈夫ですよ。','仮交際ってなに？')}
  <div class="stack">${s.meet.map(id=>{
   let c=byId(s,id),met=c.status==='met',w=s.want.includes(id);
   return btn('want/'+id,`${pic(c,'medium',met?'happy':'neutral')}<div class="grow">${brief(c)}<p>${met?c.intro:'今回はお見合い不成立です。'}</p>${met?badge('「'+styles[c.style][2]+'」','aqua'):''}</div>${met?'<span class="boxcheck">'+(w?icon('check'):'')+'</span>':''}`,'sheet meetcard '+(w?'chosen':''),!met,'aria-pressed="'+w+'"')
@@ -1974,7 +2005,7 @@ function meets(){
 function letter(){
  let a=active(s);
  return `<div class="slim">${title('MESSAGE　／　相談所からの連絡',a.length?a.length+'人と仮交際成立！':'お返事が届きました')}
- ${guide(a.length?'お見合い、お疲れさまでした。お互いに「もう一度会いたい」とのお返事でした。連絡先の交換が済みましたので、次は初デートですね！':'今回は仮交際に進む方はいませんでした。また別のお相手をご紹介しますね。')}
+ ${guide(a.length?'連絡先を交換しました。'+(a.length>1?'一人ずつ会ってみましょう。':'次は初デートですね。')+'「一緒にいると自然に話せるかな？」と、デート中の自分の気持ちにも目を向けてみてくださいね。':'今回は仮交際に進む方はいませんでした。また別のお相手をご紹介しますね。')}
  <div class="stack">${s.meet.map(id=>{
    const c=byId(s,id);return `<div class="sheet resultline">${pic(c,'small')}<div class="grow"><b>${c.name}さん</b><p>${({dating:'「次に会える日を楽しみにしています！」',pass:'お見合い不成立',no:'先方からお見送りのお返事がありました。',declined:'お見送りの意向をお伝えしました。'})[c.status]}</p></div>${c.status==='dating'?badge('仮交際','rose'):''}</div>`
  }).join('')}</div>
@@ -1996,6 +2027,7 @@ function req(c){
 function hubView(){
  let a=active(s),ser=a.some(steady);
  let desc=ser?'結婚後のことを話し合いましょう。':'1回のデートは10日分。40日会わないと、その人との仮交際が終了します。';
+ desc+='<br>'+btn('stages',icon('help')+'仮交際と真剣交際の違い','subtle stage-help',false,'aria-haspopup="dialog"');
  return `<div class="narrow">${title('SCHEDULE　／　'+(ser?'真剣交際':'仮交際'),a.length?(ser?'二人の未来を描こう':'次は誰と会う？'):'新しいご縁へ',a.length?desc:'')}
  ${s.notice?guide(s.notice):''}
  <div class="stack">${a.map(c=>{
@@ -2213,18 +2245,22 @@ function showHelp(){
 <div class="row">${sample('f',7349)}${sample('m',7349)}</div></div>
 <div class="scenario"><b>最高ティアを守れる？</b><p>初期 S → 撮影後 S　／　すれ違いが続くと転落も</p>
 <div class="row">${sample('f',4)}${sample('m',4)}</div></div></details>`:''}
- ${castBook()}<h3>01　お見合いと返事</h3><p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込み。結果を見て希望する人を選び、双方の気持ちが一致したら仮交際へ。</p>
+ ${castBook()}<h3>01　お見合いから婚約まで</h3><p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込みます。</p>
+ ${relationshipSteps()}
  <h3>02　しぐさから気持ちを読む</h3>
  <p>デートは10日で4手。話題が同じでも、相手が求める返事は変わります。相手の横の吹き出しと、セリフの下のしぐさがヒント。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
  <p>2回目以降のデートでは前半に「勝負の一言」があり、ティアの基本点が2倍になります。「記憶の一言」は本音を聞いた日の後半に出ます。</p>
  <p>迷ったら「仲人に相談」で正解のヒント。「相手メモ」で聞いた本音を確認。警戒が78以上のままデートが終わると交際終了。40日間会えない相手ともお別れです。</p>
  <h3>03　一人を選び、二人の未来へ</h3>
- <p>仮交際で最低3回、真剣交際で最低4回デート。必要な好意と信頼を積み上げ、警戒を抑えます。次の段階の条件は各相手の欄で確認できます。</p>
+ ${relationshipRules()}
  <h3>04　時間と予算</h3><p>お見合いはまとめて7日。男性は1件1,800円を負担。30日ごとに年収に応じた活動費が入り、月会費1万円を支払います。出会いをやり直すには最短77日必要です。</p>
  <h3>プレイデータ</h3><p>このブラウザに自動保存します。端末の設定やプライベートモードでは保存できない場合があります。再挑戦では人物や好みを再現。選択によって未来は変わります。</p>
  <p class="fine">登場人物・日数・費用・ティアはゲーム上の架空の設定です。人物の価値や現実の成婚率を表しません。</p>
  ${!s?'<details><summary>運営者向け</summary>'+btn('settings',icon('settings')+' 相談所の案内先を設定する','link')+'</details>':''}
  </div>${action(key('close','閉じる'))}`)
+}
+function relationshipRules(){
+ return '<p>このゲームでは、同じ方と3回以上デートし、好意・信頼・警戒の条件を満たすと「真剣交際へ」を選べます。真剣交際ではさらに4回以上のデートが必要です。詳しい条件は予定画面で確認できます。</p>'
 }
 function settings(){
  let c=getLinks();
@@ -2328,6 +2364,7 @@ function route(raw){
   case 'sound':audioEnabled=!audioEnabled;storeLocal('sound',audioEnabled);if(audioEnabled)sound('high');else stopSounds();head();return;
   case 'challenge':challenge=!challenge;home();return;
   case 'help':showHelp();return;
+  case 'stages':dialog('お見合いから婚約まで',relationshipSteps()+relationshipRules()+action(key('close','予定に戻る')));return;
   case 'close':$('dialog').close();return;
   case 'settings':settings();return;
   case 'links':case 'download':saveLinks(a==='download');return;
