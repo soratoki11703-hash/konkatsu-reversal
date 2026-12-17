@@ -40,8 +40,8 @@ function initGame(seed,g,challenge=false){
  let fund=10000*Math.round(player.salary*int(rng,5,13)*.01);
  let s={v:1,seed,challenge,player,birth,photo,score:photo*TIER_STEP+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
  tierHistory:[{day:1,tier:birth,title:'運命ガチャ'}],introduced:0,
- wave:0,people:[],phase:'drawn',focus:-1,selected:[],meet:[],want:[],steadyCount:0,
- stats:{met:0,dated:0,dates:0,turns:0,hits:0,wrong:0,missRow:0,combo:0,hints:0,types:[0,0,0],mem:0,attempts:0,loss:0},
+ wave:0,people:[],phase:'drawn',focus:-1,selected:[],meet:[],want:[],steadyCount:0,autoDates:false,
+ stats:{met:0,dated:0,dates:0,autoDates:0,turns:0,hits:0,wrong:0,missRow:0,combo:0,hints:0,types:[0,0,0],mem:0,attempts:0,loss:0},
  events:[],bag:{},notice:'',plan:0,ring:0,review:false};
 
  return s
@@ -78,6 +78,7 @@ function tick(s,n){
  }
 }
 function board(s){
+ delete s.autoStory;s.autoDates=false;
  let rng=prng(s.seed+7919*(++s.wave)),g=female(s)?'m':'f',n=female(s)?cap(1+tier(s)+int(rng,0,2),1,8):0;
  s.incoming=n;s.people=[];s.selected=[];s.want=[];s.meet=[];s.focus=-1;
  const deck=shuffle(prng(s.seed+715),pools[g]);
@@ -146,14 +147,18 @@ function remaining(c){
 const ready=c=>c.dates>=3&&c.heart>=c.hGoal&&c.trust>=c.tGoal&&c.guard<=50;
 const proposeReady=c=>c.exclusive>=4&&c.heart>=75&&c.trust>=75&&c.guard<=35;
 const cost=(s,v)=>Math.round(venues[v][1]*(s.player.quirk===5?.8:1));
-function exclusive(s,id){
- let c=byId(s,id);if(!ready(c)||steady(c))return;
+function exclusive(s,id,autoDates=false){
+ const c=byId(s,id);
+ if(c?.status!=='dating'||!ready(c)||s.day+40>180)return;
  active(s).forEach(o=>{if(o!==c)o.status='farewell'});
- s.focus=id;c.status="steady";s.steadyCount++;
+ s.focus=id;c.status="steady";s.steadyCount++;s.autoDates=autoDates;
  logEvent(s,'真剣交際',c.name+'さんと二人で結婚について考えることに。');
- s.phase='exclusive'
+ s.phase='exclusive';
+ autoDate(s,c)
 }
 function split(s,c,why){
+ delete s.autoStory;
+ if(steady(c))s.autoDates=false;
  c.status='lost';c.lost=why;s.stats.loss++;
  if(s.player.quirk!==7)adjust(s,-8,'交際終了');
  logEvent(s,'交際終了',c.name+'さんとお別れ。'+why)
@@ -173,6 +178,26 @@ function dealMemories(rng,seed){
 function newMemory(c){
  const slot=steady(c)?c.exclusive<4?2+c.exclusive:-1:c.dates<2?c.dates:-1;
  return c.topics?.[slot]??slot // Keep the original order for existing saves.
+}
+// Only the two confirmed transitions advance time. Replaying the movie, loading
+// a save or changing screens never spends days or chooses an answer.
+function autoDate(s,c){
+ if(!s.autoDates||!steady(c)||![0,2].includes(c.exclusive)||s.day+remaining(c)*10>180)return;
+ const from=s.day,topic=newMemory(c);
+ const [title,text]={
+  2:['夕暮れの商店街','八百屋の前で足を止めた二人。夕飯の献立から、いつの間にか生活費の話になった。'],
+  3:['帰り道に寄り道','駅までの道を少し遠回り。「この辺に住んだら」と、二人で街を眺めながら歩いた。'],
+  4:['雨宿りのひととき','突然の雨に、二人で軒下へ。雨音を聞きながら、もしけんかしたらどうするかを話した。'],
+  5:['公園のベンチで','花束を抱えた人を見送って、二人の記念日をどんなふうに過ごしたいか話し合った。']
+ }[topic];
+ tick(s,10);
+ c.last=s.day;c.dates++;c.exclusive++;
+ const old=[c.heart,c.trust,c.guard];
+ c.heart=cap(c.heart+4);c.trust=cap(c.trust+4);c.guard=cap(c.guard-3);
+ if(!c.clues.includes(topic))c.clues.push(topic);
+ s.stats.dates++;s.stats.autoDates=(s.stats.autoDates??0)+1;
+ s.autoStory={from,to:s.day,title,text,topic,delta:[c.heart-old[0],c.trust-old[1],c.guard-old[2]]};
+ logEvent(s,c.name+'さんと真剣交際'+c.exclusive+'回目（自動）',title+'　'+text+'「'+visibleWish(c,topic)+'」')
 }
 function nextDeck(s,group,rng,recent){
  const src={casual,tension,life}[group];
@@ -218,6 +243,7 @@ function dealConversation(s,c,rng,fresh){
 function beginDate(s,id,v){
  const c=byId(s,id),fee=cost(s,v);
  if(s.day+10>180||s.cash<fee||!active(s).includes(c))return;
+ delete s.autoStory;
  s.focus=id;pay(s,fee);tick(s,10);s.stats.dates++;
  const rng=prng(c.seed+613*c.dates),fav=v===c.favorite;
  if(fav){c.heart=cap(c.heart+4);c.guard=cap(c.guard-3)}
@@ -312,7 +338,7 @@ function answer(s,a){
 }
 function proceed(s){
  const d=s.date,c=current(s);
- if(!d.feedback)return;
+ if(s.phase!=='talk'||!d.feedback)return;
  if(++d.step<d.cards.length){d.hinted=false;d.feedback=null;return}
  c.dates++;if(steady(c))c.exclusive++;
  d.drop=[];d.hits=d.hist.filter(x=>x.hit).length;
@@ -329,9 +355,11 @@ function proceed(s){
  s.phase='recap'
 }
 function afterDate(s){
+ if(s.phase!=='recap')return;
  const c=current(s);
  if(steady(c)&&proposeReady(c))return prepare(s,c.id);
  if(s.day+10>180)return finish(s,false,'活動期間が残りわずか。婚約の前にもう一度会う時間が足りませんでした。');
+ if(c.exclusive===2)autoDate(s,c);
  hub(s)
 }
 function prepare(s,id){

@@ -201,6 +201,15 @@ button.meetcard:disabled{opacity:.87}
 .guide p{font-size:14px}
 .guide .pic{--portrait:#ffda97}
 .stage-help{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-top:9px}
+.auto-option{display:flex;align-items:flex-start;gap:10px;padding:14px;border:1px solid #cdb8da;border-radius:12px;background:#f1eafd;margin-top:16px;cursor:pointer}
+.auto-option input{flex:none;width:21px;height:21px;margin:1px 0 0;accent-color:#803e99}
+.auto-option b,.auto-wish{color:#623472}
+.auto-option small{display:block;margin-top:6px}
+.auto-story{font-size:14px;background:linear-gradient(130deg,#fff8eb,#fff1f3);margin:18px 0}
+.auto-story .row b{font-size:13px;color:#73467e;animation:jump .5s ease-out}
+.auto-story h3{margin:9px 0 2px}
+.auto-wish{padding:8px 11px;border-radius:9px;background:#f1e5f7;margin:8px 0}
+.auto-story small{color:#72516c}
 .relationship{list-style:none;padding:0;margin:0 0 16px;counter-reset:step}
 .relationship li{position:relative;counter-increment:step;padding-left:38px}
 .relationship li+li{margin-top:14px}
@@ -948,6 +957,71 @@ body.home #scrim{display:block;background:linear-gradient(#49244329,transparent 
  .fate-frame{width:min(100%,48svh)}
  .fate-panel{margin-top:0}
 }
+/* The native modal keeps focus on the skip button, including on mobile. */
+#cinema{
+ position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+ padding:0;margin:0;border:0;border-radius:0;box-shadow:none;overflow:hidden;
+ background:#221d4d;color:#fff6dc;
+ --serif:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+ --photo:min(38vw,31svh,272px);
+ --shine:linear-gradient(130deg,#be7a30,#fffddd 23%,#f2b45b 46%,#fff2bf 72%,#b66421);
+}
+#cinema[open]{display:grid;place-items:center;isolation:isolate}
+#cinema::backdrop{background:#221941;backdrop-filter:none}
+#cinema.wedding{background:#f5d6bd;color:#6a372c}
+#cinema canvas,.film-shade,.film-flare{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.film-shade{background:radial-gradient(ellipse,#15133930,#21103f44 56%,#120e3688),linear-gradient(transparent 35%,#1911328a 73%,transparent);animation:film-dawn 1.8s both}
+.wedding .film-shade{background:radial-gradient(ellipse,#fff9eee8,#fff6e592 45%,transparent 76%)}
+.film-first,.film-event{
+ font-family:var(--serif);text-align:center;line-height:1.4;width:100%;position:absolute;
+ text-shadow:0 2px 9px #320632,0 0 20px #391936;
+}
+.wedding :is(.film-first,.film-event){text-shadow:0 2px 6px #fff,0 0 15px #fffbf1,0 0 30px #ffe6bf}
+.film-first{animation:film-confess 2.08s ease both}
+.film-first p{font-weight:700;font-size:clamp(15px,min(4.8vw,5vh),38px);letter-spacing:.05em;margin-top:.65em;text-wrap:balance}
+.film-first div,.film-date{font:600 min(4vw,2.6svh,21px)/1.2 Georgia,serif;letter-spacing:.3em}
+.film-date,.film-flourish{display:flex;align-items:center;justify-content:center;gap:14px}
+.film-date:before,.film-date:after,.film-flourish:before,.film-flourish:after{
+ content:'';height:1px;width:min(16vw,104px);background:linear-gradient(90deg,transparent,currentColor)
+}
+.film-date:after,.film-flourish:after{transform:rotate(180deg)}
+.film-event{animation:film-arrive 3.9s 1.7s both}
+.film-pair{position:relative;display:flex;align-items:center;justify-content:center;gap:calc(var(--photo)*.07);margin:clamp(8px,3svh,32px) auto min(2.5svh,23px)}
+.film-portrait{
+ width:var(--photo);aspect-ratio:1;padding:clamp(4px,.8vmin,8px);border-radius:50%;
+ background:var(--shine);box-shadow:0 0 0 1.5px #fff5d4,0 8px 38px #41122f6e,0 0 40px #ffda7975;
+ animation:film-iris .92s 1.72s cubic-bezier(.16,.7,.24,1) both
+}
+.film-portrait:nth-child(2){animation-delay:1.85s}
+.film-portrait .bust{width:100%;border-radius:50%;box-shadow:inset 0 0 0 2px #b36b385e}
+.film-jewel{position:absolute;width:calc(var(--photo)*.54);bottom:0;filter:drop-shadow(0 4px 4px #6c202f77);animation:film-seal .79s 2.05s cubic-bezier(.16,.88,.26,1.27) both}
+.jewel-star{transform-origin:center;transform-box:fill-box;animation:film-star 1.4s 2.6s ease-in-out infinite}
+.film-names{font-size:clamp(14px,min(5.5vw,3.7svh),29px);letter-spacing:.12em;animation:film-type .56s 2.14s both}
+.film-names em{margin:0 .82em;font:italic .78em Georgia,serif}
+.film-event h2{margin:1.7svh 0 .45svh;letter-spacing:.085em;font-size:clamp(21px,min(8.4vw,7.2svh),66px);animation:film-type .72s 2.24s both}
+.twilight .film-event h2{color:#fff7dc;text-shadow:0 2px 5px #48163c,0 0 18px #ec5479,0 0 32px #e44d69}
+.wedding .film-event h2{font-size:clamp(29px,min(12vw,8svh),78px);letter-spacing:.22em;padding-left:.22em;color:#8a482e}
+.film-flourish{font-size:min(4vw,2.5svh);animation:film-type .8s 2.4s both}
+.film-event p{font-size:clamp(13px,min(4.2vw,3svh),24px);letter-spacing:.13em;margin-top:1svh;animation:film-type .8s 2.55s both}
+.film-flare{background:radial-gradient(ellipse,#fffdec 6%,#ffe9b8bf 36%,transparent 75%);animation:film-flare .84s 1.45s both}
+.film-skip{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));border:1px solid #fffb;border-radius:28px;padding:10px 13px;color:white;font-size:13px;background:#25173899}
+.film-clock{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#ffe9a7;transform-origin:left;animation:film-clock 5.6s linear both}
+@keyframes film-dawn{from{opacity:0}to{opacity:1}}
+@keyframes film-clock{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes film-confess{0%,100%{opacity:0}12%{opacity:0;transform:translateY(8px)}35%,78%{opacity:1;transform:none}}
+@keyframes film-iris{from{clip-path:circle(0 at 50% 55%)}to{clip-path:circle(55% at 50% 50%)}}
+@keyframes film-star{0%,100%{opacity:.6;transform:rotate(0) scale(.5)}50%{opacity:1;transform:rotate(90deg) scale(1.2)}}
+@keyframes film-arrive{0%,100%{opacity:0}12%,92%{opacity:1}}
+@keyframes film-seal{from{transform:scale(.16) rotate(-20deg);opacity:0}to{opacity:1;transform:none}}
+@keyframes film-type{from{transform:translateY(10px);opacity:0}to{opacity:1;transform:none}}
+@keyframes film-flare{0%,100%{opacity:0}50%{opacity:.92}}
+@media(max-height:490px) and (orientation:landscape){
+ #cinema{--photo:min(36svh,24vw)}
+ .film-event h2{margin-top:.4svh}
+ .film-pair{margin-block:1.7svh}
+ .film-event p{margin-top:0}
+}
+@media(prefers-reduced-motion:reduce){.film-first,.film-flare,.film-clock{display:none}}
 </style>
 </head>
 <body>
@@ -956,6 +1030,7 @@ body.home #scrim{display:block;background:linear-gradient(#49244329,transparent 
 <header id="head"></header>
 <main id="stage"></main>
 <dialog id="dialog" aria-labelledby="dialogtitle"></dialog>
+<dialog id="cinema" aria-label="二人の記念日"></dialog>
 <div id="toast" aria-live="polite"></div>
 <script>
 /* 結果画面のリンク設定。空欄ならボタンを表示しません。 */
@@ -1389,8 +1464,8 @@ function initGame(seed,g,challenge=false){
  let fund=10000*Math.round(player.salary*int(rng,5,13)*.01);
  let s={v:1,seed,challenge,player,birth,photo,score:photo*TIER_STEP+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
  tierHistory:[{day:1,tier:birth,title:'運命ガチャ'}],introduced:0,
- wave:0,people:[],phase:'drawn',focus:-1,selected:[],meet:[],want:[],steadyCount:0,
- stats:{met:0,dated:0,dates:0,turns:0,hits:0,wrong:0,missRow:0,combo:0,hints:0,types:[0,0,0],mem:0,attempts:0,loss:0},
+ wave:0,people:[],phase:'drawn',focus:-1,selected:[],meet:[],want:[],steadyCount:0,autoDates:false,
+ stats:{met:0,dated:0,dates:0,autoDates:0,turns:0,hits:0,wrong:0,missRow:0,combo:0,hints:0,types:[0,0,0],mem:0,attempts:0,loss:0},
  events:[],bag:{},notice:'',plan:0,ring:0,review:false};
 
  return s
@@ -1427,6 +1502,7 @@ function tick(s,n){
  }
 }
 function board(s){
+ delete s.autoStory;s.autoDates=false;
  let rng=prng(s.seed+7919*(++s.wave)),g=female(s)?'m':'f',n=female(s)?cap(1+tier(s)+int(rng,0,2),1,8):0;
  s.incoming=n;s.people=[];s.selected=[];s.want=[];s.meet=[];s.focus=-1;
  const deck=shuffle(prng(s.seed+715),pools[g]);
@@ -1495,14 +1571,18 @@ function remaining(c){
 const ready=c=>c.dates>=3&&c.heart>=c.hGoal&&c.trust>=c.tGoal&&c.guard<=50;
 const proposeReady=c=>c.exclusive>=4&&c.heart>=75&&c.trust>=75&&c.guard<=35;
 const cost=(s,v)=>Math.round(venues[v][1]*(s.player.quirk===5?.8:1));
-function exclusive(s,id){
- let c=byId(s,id);if(!ready(c)||steady(c))return;
+function exclusive(s,id,autoDates=false){
+ const c=byId(s,id);
+ if(c?.status!=='dating'||!ready(c)||s.day+40>180)return;
  active(s).forEach(o=>{if(o!==c)o.status='farewell'});
- s.focus=id;c.status="steady";s.steadyCount++;
+ s.focus=id;c.status="steady";s.steadyCount++;s.autoDates=autoDates;
  logEvent(s,'真剣交際',c.name+'さんと二人で結婚について考えることに。');
- s.phase='exclusive'
+ s.phase='exclusive';
+ autoDate(s,c)
 }
 function split(s,c,why){
+ delete s.autoStory;
+ if(steady(c))s.autoDates=false;
  c.status='lost';c.lost=why;s.stats.loss++;
  if(s.player.quirk!==7)adjust(s,-8,'交際終了');
  logEvent(s,'交際終了',c.name+'さんとお別れ。'+why)
@@ -1522,6 +1602,26 @@ function dealMemories(rng,seed){
 function newMemory(c){
  const slot=steady(c)?c.exclusive<4?2+c.exclusive:-1:c.dates<2?c.dates:-1;
  return c.topics?.[slot]??slot // Keep the original order for existing saves.
+}
+// Only the two confirmed transitions advance time. Replaying the movie, loading
+// a save or changing screens never spends days or chooses an answer.
+function autoDate(s,c){
+ if(!s.autoDates||!steady(c)||![0,2].includes(c.exclusive)||s.day+remaining(c)*10>180)return;
+ const from=s.day,topic=newMemory(c);
+ const [title,text]={
+  2:['夕暮れの商店街','八百屋の前で足を止めた二人。夕飯の献立から、いつの間にか生活費の話になった。'],
+  3:['帰り道に寄り道','駅までの道を少し遠回り。「この辺に住んだら」と、二人で街を眺めながら歩いた。'],
+  4:['雨宿りのひととき','突然の雨に、二人で軒下へ。雨音を聞きながら、もしけんかしたらどうするかを話した。'],
+  5:['公園のベンチで','花束を抱えた人を見送って、二人の記念日をどんなふうに過ごしたいか話し合った。']
+ }[topic];
+ tick(s,10);
+ c.last=s.day;c.dates++;c.exclusive++;
+ const old=[c.heart,c.trust,c.guard];
+ c.heart=cap(c.heart+4);c.trust=cap(c.trust+4);c.guard=cap(c.guard-3);
+ if(!c.clues.includes(topic))c.clues.push(topic);
+ s.stats.dates++;s.stats.autoDates=(s.stats.autoDates??0)+1;
+ s.autoStory={from,to:s.day,title,text,topic,delta:[c.heart-old[0],c.trust-old[1],c.guard-old[2]]};
+ logEvent(s,c.name+'さんと真剣交際'+c.exclusive+'回目（自動）',title+'　'+text+'「'+visibleWish(c,topic)+'」')
 }
 function nextDeck(s,group,rng,recent){
  const src={casual,tension,life}[group];
@@ -1567,6 +1667,7 @@ function dealConversation(s,c,rng,fresh){
 function beginDate(s,id,v){
  const c=byId(s,id),fee=cost(s,v);
  if(s.day+10>180||s.cash<fee||!active(s).includes(c))return;
+ delete s.autoStory;
  s.focus=id;pay(s,fee);tick(s,10);s.stats.dates++;
  const rng=prng(c.seed+613*c.dates),fav=v===c.favorite;
  if(fav){c.heart=cap(c.heart+4);c.guard=cap(c.guard-3)}
@@ -1661,7 +1762,7 @@ function answer(s,a){
 }
 function proceed(s){
  const d=s.date,c=current(s);
- if(!d.feedback)return;
+ if(s.phase!=='talk'||!d.feedback)return;
  if(++d.step<d.cards.length){d.hinted=false;d.feedback=null;return}
  c.dates++;if(steady(c))c.exclusive++;
  d.drop=[];d.hits=d.hist.filter(x=>x.hit).length;
@@ -1678,9 +1779,11 @@ function proceed(s){
  s.phase='recap'
 }
 function afterDate(s){
+ if(s.phase!=='recap')return;
  const c=current(s);
  if(steady(c)&&proposeReady(c))return prepare(s,c.id);
  if(s.day+10>180)return finish(s,false,'活動期間が残りわずか。婚約の前にもう一度会う時間が足りませんでした。');
+ if(c.exclusive===2)autoDate(s,c);
  hub(s)
 }
 function prepare(s,id){
@@ -1919,6 +2022,375 @@ function drawChime(level,revealed){
  playNotes(score)
 }
 
+// The short edge is 640 design units. Cache the illustrated set once per size,
+// then animate only the light sources and their reflections on the river.
+function createScenery(canvas,engaged){
+ const pixel=Math.min(canvas.width,canvas.height)/640;
+ const w=canvas.width/pixel,h=canvas.height/pixel,mid=w/2;
+ const plate=document.createElement('canvas');
+ plate.width=canvas.width;plate.height=canvas.height;
+ const screen=canvas.getContext('2d'),art=plate.getContext('2d');
+ let g=art,seed=engaged?177:213;
+ const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ const tau=Math.PI*2;
+ const lights=[],ripples=[];
+ const gradient=(x,y,u,v,...colors)=>{
+  const brush=g.createLinearGradient(x,y,u,v);
+  colors.forEach((c,i)=>brush.addColorStop(i/(colors.length-1),c));
+  return brush
+ };
+ const rect=(x,y,a,b,c)=>{g.fillStyle=c;g.fillRect(x,y,a,b)};
+ const oval=(x,y,rx,ry,c,angle=0)=>{
+  g.beginPath();g.ellipse(x,y,rx,ry,angle,0,tau);g.fillStyle=c;g.fill()
+ };
+ const shape=(d,fill,stroke,width=1)=>{
+  const p=new Path2D(d);
+  if(fill){g.fillStyle=fill;g.fill(p)}
+  if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke(p)}
+ };
+ function glow(x,y,r,color){
+  const brush=g.createRadialGradient(x,y,0,x,y,r);
+  brush.addColorStop(0,color);brush.addColorStop(1,color.slice(0,7)+'00');
+  rect(x-r,y-r,2*r,2*r,brush)
+ }
+ function lamp(x,y,r,c){
+  glow(x,y,r*6,c);oval(x,y,r,r,'#fffde0')
+ }
+ function river(){
+  const bank=h*.765,road=bank-55,span=w*.72;
+  rect(0,0,w,h,gradient(0,0,0,bank,'#110f3a','#293779','#704d98','#d96d99','#ffac8d','#ffe8a9'));
+  glow(w*.32,bank-63,320,'#ffbf95bf');
+  for(let i=0;i<340;i++){
+   const x=rand()*w,y=rand()*bank*.75,r=.25+rand()**4*1.3;
+   oval(x,y,r,r,'#fff7ef9c');
+   if(r>1.16)lights.push([x,y,r*4,rand()*tau])
+  }
+  // A small crescent above long bands of sunlit cirrus.
+  g.save();g.translate(w*.18,h*.166);g.rotate(-.27);glow(0,0,91,'#fbcbff66');
+  shape('M -13 -27 A 30 30 0 1 0 26 15 A 28 28 0 0 1 -13 -27Z','#fff8dd');
+  g.restore();
+  for(let i=0;i<40;i++){
+   const x=rand()*w,y=(.34+rand()*.56)*bank;
+   g.save();g.translate(x,y);g.scale(.3+rand()*1.7,.18+rand());
+   shape('M-104 0 Q-69 -1 -45 -5 Q-14 -17 22 -5 L108 -3 Q52 -1 16 2Z',
+    gradient(0,-12,0,2,'#73468400','#bf70aa40','#ffd0b77d'));
+   g.restore()
+  }
+  // Layered skylines with warm and cool windows.
+  for(let layer=0;layer<3;layer++){
+   let x=-4;
+   while(x<w){
+    const width=12+rand()*40,y=bank-13-rand()**2*(136-layer*37);
+    rect(x,y,width,bank-y,['#8b538171','#503f79e0','#262956'][layer]);
+    if(rand()<.32){
+     rect(x+3,y-5,width*.6,6,'#4a396c');
+     rect(x+6,y-18,1,14,'#433762');
+     oval(x+6,y-18,1,1,'#ff685a')
+    }
+    if(layer)for(let u=x+3;u<x+width-4;u+=6)for(let v=y+5;v<bank;v+=7){
+     if(rand()<.53)rect(u,v,3,2.7,['#ffe49fb0','#ffb5c4c0','#c2d2ffc9','#ffcd71b8'][Math.floor(rand()*4)])
+    }
+    x+=width-1
+   }
+  }
+  // The suspension cables follow a parabola with the deck beneath them.
+  const rise=Math.min(189,span*.285),gap=rise-15;
+  const cable=t=>road-15-gap*(t/.5-1)**2;
+  for(let i=0;i<=span;i+=13){
+   const x=mid-span/2+i,y=cable(i/span);
+   rect(x,y,.95,road-y,'#463162');
+   oval(x,y,1.5,1.5,'#ffe5ac')
+  }
+  const cablePath='M0 '+(road-19)+' L'+(mid-span/2)+' '+(road-rise)+' Q'+mid+' '+(road+rise-30)+' '+(mid+span/2)+' '+(road-rise)+' L'+w+' '+(road-19);
+  shape(cablePath,null,'#734070',4.5);shape(cablePath,null,'#ffdc9d',1.8);
+  for(const side of [-1,1]){
+   const x=mid+side*span/2,y=road-rise-15;
+   for(const dx of [-13,5]){
+    rect(x+dx,y,8,bank-y,gradient(x+dx,y,x+dx+8,y,'#36255b','#814b7d','#272659'));
+    rect(x+dx+5,y,1,bank-y,'#ffba80');lamp(x+dx+4,y,1.9,'#ff8d56')
+   }
+   for(const dy of [10,36,74])if(y+dy<road-4){
+    rect(x-12,y+dy,24,5,'#51305a');rect(x-9,y+dy+4,18,1.3,'#fff4ab')
+   }
+   rect(x-23,bank-10,46,10,'#191a46');
+   for(let i=1;i<12;i++)lamp(x+side*i*span*.19/12,y+15+(rise-19)*i/12,1.25,'#ffc582')
+  }
+  rect(0,road,w,12,'#191943');rect(0,road,w,2,'#ffce98');rect(0,road+9,w,1,'#f98470');
+  for(let x=0;x<w;x+=29){
+   rect(x,road-8,1.2,9,'#372654');lamp(x,road-8,1.5,'#ffd58d')
+  }
+  rect(0,bank-5,w,5,'#282445');
+  // Mirror a compressed strip of city lights under a translucent violet wash.
+  g.save();g.translate(0,bank);g.scale(1,-.78);
+  g.drawImage(plate,0,0,plate.width,bank*pixel,0,-bank,w,bank);g.restore();
+  rect(0,bank,w,h-bank,gradient(0,bank,0,h,'#3e347696','#412360c4','#161b4df8'));
+  for(let i=0;i<650;i++){
+   const x=rand()*w,y=bank+rand()*(h-bank);
+   rect(x,y,rand()*45,.6+rand()*1.3,rand()<.65?'#0a155f59':'#9689f63d')
+  }
+  for(let i=0;i<190;i++){
+   const d=rand(),x=(i%3===0?w*.14:i%3===1?w*.86:rand()*w)+(rand()-.5)*(18+d*89);
+   ripples.push([x,bank+d*(h-bank),3+rand()*(6+20*d),rand()*tau])
+  }
+ }
+ function flowers(x,y,size){
+  g.save();g.translate(x,y);g.scale(size,size);
+  for(let k=0;k<13;k++){
+   g.rotate(2.4);
+   const l=.65+rand()*.65;
+   oval(l,0,l,.24,['#54766a','#8ba680','#b0bc7a','#7b9568'][k%4],.16);
+   rect(.18,-.022,l*1.5,.044,'#f9e8a784')
+  }
+  for(let i=0;i<6;i++){
+   g.save();
+   if(i<5){g.rotate(i*tau/5);g.translate(1+rand()*.4,.12);const z=.27+rand()*.41;g.scale(z,z)}
+   const rose=rand()>.55;
+   oval(0,0,1,1,rose?'#d67481':'#d3a88f');
+   for(let j=0;j<4;j++){
+    for(let k=0;k<5;k++){
+     g.rotate(tau/5);
+     oval(0,-.54,.58,.49,gradient(0,-1,0,-.13,rose?'#ffd1d3':'#fffef2',rose?'#ec8792':'#ffe5ce',rose?'#b84662':'#d39f7a'),.14)
+    }
+    g.scale(.64,.64);g.rotate(.67)
+   }
+   g.restore()
+  }
+  g.restore()
+ }
+ function chapel(){
+  const axis=h*.815,arch=w*.341,top=h*.063,cy=top+Math.min(arch,h*.238),rose=Math.min(arch*.76,h*.225);
+  rect(0,0,w,h,gradient(0,0,0,h,'#996663','#e5ba91','#ffe7b4','#e8a993','#af726f'));
+  // Tall lancets and a radial stained-glass tracery.
+  g.save();
+  const opening=new Path2D('M'+(mid-arch)+' '+axis+'V'+cy+' C'+(mid-arch)+' '+top+' '+(mid+arch)+' '+top+' '+(mid+arch)+' '+cy+'V'+axis+'Z');
+  g.lineWidth=40;g.strokeStyle='#fedfb1';g.stroke(opening);
+  g.lineWidth=14;g.strokeStyle='#ac7756';g.stroke(opening);g.clip(opening);
+  rect(0,0,w,h,gradient(0,0,0,axis,'#6e799d','#c2c3ef','#ffddd6','#fff5c9','#ffb792'));
+  const pane=arch/8;
+  for(let i=-8;i<8;i++){
+   const x=mid+i*pane;
+   rect(x,0,pane,h,['#ffe79870','#fffbee6e','#d6f7ff8a','#e594b843'][(i+8)%4]);
+   rect(x,0,2.5,h,'#996177b0');
+   for(let y=cy+rose*.8;y<axis;y+=1.6*pane){
+    shape('M'+x+' '+y+'l'+pane/2+' '+pane*.8+'l'+pane/2+' '+(-pane*.8)+'l'+(-pane/2)+' '+(-pane*.8)+'Z','#fffbea6b','#d0a695',1)
+   }
+  }
+  g.translate(mid,cy+rose*.27);g.scale(rose/100,rose/100);
+  oval(0,0,101,101,'#9e7791');
+  for(let i=0;i<16;i++){
+   g.rotate(tau/16);
+   shape('M0 -23 Q-15 -65 -15 -82 Q-14 -96 0 -98 Q14 -96 15 -82 Q15 -65 0 -23Z',
+    gradient(0,-90,0,-24,i%2?'#b4d9fc':'#ffb6c5','#fff1be','#ffe5fb'),'#ffedc8',2);
+   oval(0,-82,6,8,'#fff7ec');
+   shape('M0 -9 Q-18 -36 0 -63 Q18 -36 0 -9Z',i%2?'#fff5d8':'#fecec2','#c28f99',1.2)
+  }
+  oval(0,0,24,24,'#ffd999');oval(0,0,21,21,'#fff6dd');g.restore();
+  rect(0,axis,w,h-axis,gradient(0,axis,0,h,'#ffe8bb','#fffbea','#f4d1bd'));
+  for(let i=-8;i<=8;i++){
+   shape('M'+(mid+i*w*.046)+' '+axis+' L'+(mid+i*w*.13)+' '+h,null,'#d8ab958c',2)
+  }
+  for(let i=1;i<5;i++)rect(0,axis+(h-axis)*(i/5)**2,w,1,'#d3aa998a');
+  for(const dir of [1,-1]){
+   g.save();g.translate(dir===1?0:w,0);g.scale(dir,1);
+   // Fluted columns in two planes and a length of gathered silk.
+   for(let i=1;i>=0;i--){
+    const cx=w*(i?.164:.064),r=i?17:34,base=h*(i?.815:.896),cap=cy*.82+i*18;
+    const marble=gradient(cx-r,0,cx+r,0,'#936166','#ebbaa1','#fff3d7','#fffaf0','#d5926d');
+    rect(cx-r,cap,r*2,base-cap,marble);
+    for(let k=-3;k<=3;k++)rect(cx+r*k/4,cap,2,base-cap,'#b2665338');
+    for(const edge of [base,cap]){
+     for(let b=0;b<4;b++){
+      const ext=r*(1+b*.16),y=edge+(edge===base?1:-1)*b*8;
+      rect(cx-ext,y,ext*2,9,marble);rect(cx-ext,y+7,ext*2,1.8,'#c08349')
+     }
+    }
+   }
+   const tie=h*.52;
+   g.save();g.scale(w/640,tie/340);
+   for(let k=0;k<6;k++){
+    const u=208-k*28;
+    shape('M'+(u+40)+' 0 Q'+(u-8)+' 185 28 340 L8 340 Q'+(u-53)+' 136 '+u+' 0Z',
+     gradient(0,0,0,340,'#fff4e1da','#fff9f3e8','#dfab9ecf'),'#fff7dfe0',2);
+   }
+   g.restore();
+   shape('M0 '+tie+'Q'+(w*.091)+' '+(tie-35)+' '+w*.112+' '+h+'H0Z',
+    gradient(0,0,w*.11,0,'#cd9889','#fff6f1','#edbc9c','#fffeec'));
+   flowers(w*.04,tie,29);flowers(w*.14,h*.86,27);flowers(w*.034,h*.923,43);
+   g.restore()
+  }
+  // The arch traces the top and falls away along the two sides.
+  const count=Math.ceil(w/38);
+  for(let i=0;i<=count;i++){
+   const t=i/count;
+   flowers(w*t,h*(.005+.164*(t*2-1)**4),12+rand()*14)
+  }
+  glow(mid,cy+rose*.27,rose*2.1,'#fff9d7a3');
+  glow(mid,axis-44,Math.min(arch,410),'#fff7c9');
+  for(let i=0;i<30;i++){
+   const x=rand()*w;
+   shape('M'+x+' 0l'+(rand()*38+3)+' 0L'+(x-w*.28)+' '+h+'Z','#ffffed18')
+  }
+  for(let i=0;i<84;i++)lights.push([w*rand(),h*rand(),3+rand()*7,tau*rand()])
+ }
+ art.scale(pixel,pixel);
+ if(engaged)chapel();else river();
+ g=screen;
+ return function paint(seconds){
+  g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(plate,0,0);g.scale(pixel,pixel);
+  if(engaged){
+   // A band of warm light sweeps from the high window onto the aisle.
+   const beam=mid+Math.sin(seconds*.8-1)*w*.125;
+   g.globalAlpha=.7;glow(beam,h*.83,128,'#fffed2c2');
+   g.globalAlpha=.14;
+   g.beginPath();g.moveTo(mid-16,h*.25);g.lineTo(beam-85,h);
+   g.lineTo(beam+85,h);g.lineTo(mid+16,h*.25);
+   g.fillStyle='#fff7dc';g.fill()
+  }
+  g.globalCompositeOperation='lighter';
+  g.fillStyle='#ffdfa9';
+  for(const [x,y,len,phase] of ripples){
+   const a=Math.sin(seconds*2.35+phase);
+   g.globalAlpha=.27+.23*a;
+   g.fillRect(x+6*Math.cos(seconds*1.8+phase),y+a*1.3,len*(1+a*.48),1.5)
+  }
+  for(const [x,y,r,phase] of lights){
+   const intensity=(1+Math.sin(phase+seconds*(1.7+r*.16)))*.5;
+   if(intensity<.16)continue;
+   const u=engaged?x+Math.sin(seconds+phase)*9:x,v=engaged?(h+y-seconds*9%h)%h:y;
+   const size=r*intensity;
+   g.globalAlpha=intensity*.4;
+   g.fillRect(u-size,v-.5,size*2,1);g.fillRect(u-.5,v-size,1,size*2);
+   oval(u,v,size*.23,size*.23,'#fff6da')
+  }
+  g.restore()
+ }
+}
+
+// A five-second scene plays over the already-saved milestone. Its timeline
+// owns no game state, so replay, skip and resize cannot advance the calendar.
+let cinemaFrame=0;
+function finishCinema(){
+ const film=$('cinema');
+ if(!film.open)return;
+ cancelAnimationFrame(cinemaFrame);cinemaFrame=0;
+ stopSounds();
+ film.close();film.replaceChildren()
+}
+function scoreCinema(engaged){
+ // Original bell melody with sustained arpeggios under the reveal.
+ const chords=engaged?[[196,247,294],[220,277,330],[147,220,294],[196,247,392]]:
+  [[175,220,262],[196,247,294],[165,196,247],[131,196,262]];
+ const melody=engaged?[587,740,880,988,1175,1480,1319,1175,1568]:[523,659,784,880,1047,1319,988,784,1047];
+ const notes=[];
+ chords.forEach((ch,i)=>ch.forEach((hz,j)=>notes.push([i*1.13+j*.1,hz,1.85,.027,'sine'])));
+ melody.forEach((hz,i)=>{
+  const time=[.07,.42,.87,1.42,1.92,2.07,2.38,3.04,3.65][i];
+  notes.push([time,hz,1.54,.042,'sine'],[time+.006,hz*2,.45,.008,'sine'])
+ });
+ playNotes(notes)
+}
+function filmJewel(engaged){
+ const bands=[-1,1].map(dir=>`<g transform="translate(${80+dir*22} 58) rotate(${dir*26})">
+  <ellipse rx="32" ry="39" stroke="#884716" stroke-width="12"/>
+  <ellipse rx="32" ry="39" stroke="url(#metal)" stroke-width="10"/>
+  <ellipse rx="35" ry="42" stroke="#fffae3" stroke-width="1.5"/>
+ </g>`).join('');
+ return `<svg class="film-jewel" viewBox="0 0 160 112" fill="none" aria-hidden="true">
+  <defs>
+   <linearGradient id="metal" x2=".85" y2="1"><stop stop-color="#fffbd8"/><stop offset=".2" stop-color="#dd8326"/><stop offset=".4" stop-color="#fffddb"/><stop offset=".69" stop-color="#e2972c"/><stop offset=".84" stop-color="#fffbbb"/><stop offset="1" stop-color="#efa13a"/></linearGradient>
+   <linearGradient id="ruby" x2=".45" y2="1"><stop stop-color="#ffdae6"/><stop offset=".36" stop-color="#ff6990"/><stop offset="1" stop-color="#a2124f"/></linearGradient>
+  </defs>
+  ${engaged?bands+`<path d="M91 12L104 3L124 6L132 20L104 39Z" fill="#e7ffff" stroke="#d09255" stroke-width="2"/>
+   <path d="M91 12L106 16L104 39ZM106 16L120 17L124 6ZM120 17L132 20L104 39Z" fill="#8fcbef"/><path d="M106 16L120 17L104 39Z" fill="#c8e6ff"/>`:
+   '<path d="M80 103C46 81 12 58 20 28C27 0 63 2 80 27C97 2 133 0 140 28C148 58 114 81 80 103Z" fill="url(#ruby)" stroke="url(#metal)" stroke-width="6"/><path d="M34 39Q34 18 56 21" stroke="#fff2ed" stroke-width="6" stroke-linecap="round"/>'}
+  <path class="jewel-star" fill="white" d="M120 0Q121 18 140 20Q121 22 120 42Q118 22 100 20Q118 18 120 0Z"/>
+ </svg>`
+}
+function filmParticles(canvas,engaged){
+ const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,m=Math.min(w,h);
+ const rnd=prng(engaged?173:601);
+ const pieces=seq(83).map(()=>({x:rnd(),y:rnd(),speed:.08+.21*rnd(),r:.005+rnd()*.011,a:6.28*rnd()}));
+ return seconds=>{
+  ctx.clearRect(0,0,w,h);
+  for(let i=0;i<pieces.length;i++){
+   const p=pieces[i],t=p.a+seconds*(p.speed*9+1),size=m*p.r;
+   const x=p.x*w+.062*m*Math.sin(.7*t),y=((p.y+seconds*p.speed)%1.1-.05)*h;
+   const center=Math.abs(x-w*.5)<w*.32&&Math.abs(y-h*.5)<h*.24;
+   ctx.save();ctx.translate(x,y);ctx.rotate(t*.62);
+   ctx.scale(size*Math.cos(t),size);ctx.globalAlpha=center ? .18 : .5+p.speed;
+   ctx.fillStyle=engaged?['#fff4a3','#fff','#ffce61'][i%3]:['#fff1f2','#ffb9d1','#ffe5c4'][i%3];
+   if(engaged&&i%3)ctx.fillRect(-.34,-.86,.68,1.72);
+   else{
+    ctx.beginPath();ctx.moveTo(0,1);ctx.bezierCurveTo(-1,-.1,-.51,-1.26,0,-.65);
+    ctx.bezierCurveTo(.51,-1.26,1,-.1,0,1);ctx.fill()
+   }
+   ctx.restore()
+  }
+  const age=seconds-1.86;
+  if(age<=0||age>2.45)return;
+  const progress=1-Math.exp(-1.9*age);
+  ctx.save();ctx.translate(w/2,h*.475);ctx.globalCompositeOperation='lighter';
+  pieces.forEach((p,i)=>{
+   const a=6.283*i/pieces.length,r=progress*(.38+p.speed)*m;
+   const x=Math.cos(a)*r*1.23,y=Math.sin(a)*r*.86+age*age*m*.035;
+   const size=m*(.0018+.003*p.x);
+   ctx.globalAlpha=Math.max(0,1-age/2.45)*(.65+.35*Math.cos(6*age+p.a));
+   ctx.fillStyle=i%2?'#ffc765':'#ffedd6';ctx.fillRect(x-size,y-3*size,2*size,6*size);
+   ctx.fillRect(x-3*size,y-size,6*size,2*size)
+  });
+  ctx.restore()
+ }
+}
+function playCinema(replay=false){
+ const film=$('cinema'),engaged=s.phase==='engaged';
+ if(!film||film.open||(!engaged&&s.phase!=='exclusive'))return;
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(reduced&&!replay){sound(engaged?'ring':'photo');return}
+ const c=current(s),day=engaged?s.day:s.autoStory?.from??s.day;
+ const portrait=p=>'<div class="film-portrait">'+face(p,'happy','studio')+'</div>';
+ const line=engaged?'これからも、隣にいてください。':'あなたと、もっと一緒にいたい。';
+ film.className=engaged?'wedding':'twilight';
+ film.innerHTML=`<canvas aria-hidden="true"></canvas><div class="film-shade"></div>
+  <div class="film-first"><div>DAY ${day}</div><p>${line}</p></div>
+  <div class="film-event">
+   <div class="film-date">DAY ${day}</div>
+   <div class="film-pair">${portrait(s.player)}${portrait(c)}${filmJewel(engaged)}</div>
+   <div class="film-names">${esc(s.player.name)}<em>＆</em>${esc(c.name)}</div>
+   <h2>${engaged?'婚約成立':'真剣交際スタート'}</h2>
+   <div class="film-flourish">✦</div>
+   <p>${engaged?'ふたりで歩む、これからの毎日。':'今日から、ふたりは恋人。'}</p>
+  </div>
+  <canvas aria-hidden="true"></canvas><div class="film-flare"></div>
+  ${btn('skipFilm',reduced?'閉じる':('スキップ '+icon('next')),'film-skip')}
+  <div class="film-clock"></div>`;
+ film.showModal();
+ const [back,front]=film.querySelectorAll('canvas');
+ if(!back.getContext('2d')||!front.getContext('2d')){finishCinema();return}
+ const start=performance.now();
+ let scenery,particles,width=0,height=0;
+ function frame(now){
+  if(!film.open)return;
+  const t=reduced?3.7:Math.max(0,(now-start)/1000);
+  if(t>=5.6){finishCinema();return}
+  const w=film.clientWidth,h=film.clientHeight;
+  if(w&&h){
+   if(w!==width||h!==height){
+    width=w;height=h;
+    const ratio=Math.min(window.devicePixelRatio||1,2,1600/Math.max(width,height));
+    for(const el of [back,front]){
+     el.width=Math.round(w*ratio);el.height=Math.round(h*ratio)
+    }
+    scenery=createScenery(back,engaged);particles=filmParticles(front,engaged)
+   }
+   scenery(t);particles(t)
+  }
+  if(!reduced)cinemaFrame=requestAnimationFrame(frame)
+ }
+ film.oncancel=e=>{e.preventDefault();finishCinema()};
+ stopSounds();if(!reduced)scoreCinema(engaged);
+ cinemaFrame=requestAnimationFrame(frame)
+}
+
 let audioEnabled=false, challenge=false, s=null, saved=null;
 const soundButton=()=>btn('sound',icon(audioEnabled?'sound':'mute'),'mini',false,'aria-label="効果音の切り替え" aria-pressed="'+audioEnabled+'"');
 function head(){
@@ -1944,7 +2416,7 @@ function home(){
  <div class="hero-pair">${play('f','女性','pink')}<div class="heartdrop">${heart}<i class="spark sp1"></i><i class="spark sp2"></i></div>${play('m','男性','cyan')}</div>
  ${saved?key('resume','続きから　'+esc(saved.player.name)+'・'+saved.day+'日目 '+icon('next'),'resume'):''}
  ${btn('challenge','<span class="toggle"></span> Fティアからの下克上モード','playmode',false,'aria-pressed="'+challenge+'"')}
- <div class="about-time">${icon('time')} 1プレイ 約10分　／　自動セーブ</div>
+ <div class="about-time">${icon('time')} 1プレイ 約5〜10分　／　自動セーブ</div>
  </section>`;window.scrollTo(0,0)
 }
 
@@ -2043,19 +2515,31 @@ function req(c){
  let items=[[v?'真剣交際':'デート',v?c.exclusive:c.dates,v?4:3,'回'],['好意',c.heart,v?75:c.hGoal,''],['信頼',c.trust,v?75:c.tGoal,''],['警戒',c.guard,v?35:50,'以下']];
  return `<div class="goals">${items.map(([name,val,target,unit],i)=>`<span class="${(i===3?val<=target:val>=target)?'met':''}">${(i===3?val<=target:val>=target)?'✓ ':'○ '}${name}${target}${unit}</span>`).join('')}</div>`
 }
+function autoStory(c){
+ const a=s.autoStory;
+ if(!a||!c||!steady(c))return '';
+ return `<article class="sheet auto-story">
+  <div class="row dist">${badge('真剣交際'+c.exclusive+'回目・おまかせ','rose')}<b>${a.from}日目 → ${a.to}日目</b></div>
+  <h3>${a.title}</h3><p>${a.text}</p>
+  <p class="auto-wish">${c.name}さん「${visibleWish(c,a.topic)}」</p>
+  <small>${['好意','信頼','警戒'].map((k,i)=>k+(a.delta[i]?signed(a.delta[i]):'±0')).join('　')}　／　デート代 ¥0</small>
+ </article>`
+}
 function hubView(){
  let a=active(s),ser=a.some(steady);
- let desc=ser?'結婚後のことを話し合いましょう。':'1回のデートは10日分。40日会わないと、その人との仮交際が終了します。';
+ let desc=ser?'結婚後のことを話し合いましょう。':'同じ相手と最短3回のデートで真剣交際へ。<br>1回10日。40日会わないと仮交際が終了します。';
  desc+='<br>'+btn('stages',icon('help')+'仮交際と真剣交際の違い','subtle stage-help',false,'aria-haspopup="dialog"');
  return `<div class="narrow">${title('SCHEDULE　／　'+(ser?'真剣交際':'仮交際'),a.length?(ser?'二人の未来を描こう':'次は誰と会う？'):'新しいご縁へ',a.length?desc:'')}
  ${s.notice?guide(s.notice):''}
+ ${ser&&a[0].exclusive===3?autoStory(a[0]):''}
  <div class="stack">${a.map(c=>{
-  let yes=steady(c)?proposeReady(c):ready(c),left=40-(s.day-c.last);
+  let yes=steady(c)?proposeReady(c):ready(c)&&s.day+40<=180,left=40-(s.day-c.last);
   return `<article class="sheet match">
   <div class="match-profile">${pic(c,'medium',feel(c))}<div>${brief(c)}<div class="labels">${badge((steady(c)?'真剣 ':'デート ')+(steady(c)?c.exclusive:c.dates)+'回','aqua')}${badge(styles[c.style][0])}</div></div><div class="m-bars">${meters(c)}</div>
   </div>
   ${left<=10&&!ser?note('次に会わないと交際終了','前回から30日。予定を合わせる最後の機会です。','warning'):''}
   <div class="requirements"><b>${ser?'婚約':'真剣交際'}の条件</b>${req(c)}</div>
+  ${ser&&s.autoDates&&c.exclusive===1?'<small>次のデートのあと、3回目は自動で10日進みます。</small>':''}
   <div class="row optrow">${btn('memo/'+c.id,'相手メモ','link')}${btn('split/'+c.id,'交際終了','link faint')}<div class="grow"></div>${key('place/'+c.id,'デート '+icon('next'),yes?'white compact':'compact',s.day+10>180)}${yes?key((ser?'proposal/':'commit/')+c.id,ser?'婚約へ':'真剣交際へ','pink compact'):''}</div></article>`
  }).join('')}</div>
  ${!a.length?guide('お相手探しに戻りましょう。前回の経験も、あなたのティアに反映されています。')+action(key('find','新しいお相手を探す '+icon('next'))):!ser?'<div class="backline">'+btn('fresh','今の仮交際を終了して、別のお相手を探す','subtle')+'</div>':''}</div>`
@@ -2125,7 +2609,13 @@ function talk(){
  </div>`
 }
 function recap(){
- let c=current(s),d=s.date,fail=c.status==='lost',go=steady(c)?proposeReady(c):ready(c);
+ let c=current(s),d=s.date,fail=c.status==='lost',go=steady(c)?proposeReady(c):ready(c)&&s.day+40<=180;
+ const canCommit=!fail&&!steady(c)&&go;
+ const autoNext=steady(c)&&s.autoDates&&c.exclusive===2&&s.day+20<=180;
+ const again=!fail&&!go&&!autoNext&&s.day+remaining(c)*10<=180;
+ const forward=canCommit?key('commit/'+c.id,c.name+'さんと真剣交際へ '+icon('next'),'pink'):
+   again?key('againDate/'+c.id,c.name+'さんと次のデートを計画 '+icon('next')):'';
+ const next=autoNext?'おまかせで10日進む':steady(c)&&go?'プロポーズへ進む':forward?'予定に戻る':'次へ';
  const message=fail?c.lost:go?steady(c)?'お二人の結婚の意思が固まったようですね。次はプロポーズです。':c.name+'さんも真剣交際を希望しています。ほかの方との仮交際を終えて、一人と向き合うか考えてみましょう。':c.guard>=50?'少し警戒しているようです。警戒が78以上のままデートを終えると交際終了です。次は仲人への相談も使ってみて。':c.heart<c.trust?'信頼を築けています。気持ちを聞きたそうなときは、好意も言葉にしてみてください。':'返事に迷ったら、相手のしぐさに注目しましょう。二人の希望も相手メモで見返せます。';
  return `<div class="slim">${title('DATE REPORT　／　'+c.dates+'回目',fail?'交際終了のお知らせ':d.hits===d.cards.length?'二人の息がぴったり！':c.name+'さんとの振り返り')}
  <article class="sheet startdate">
@@ -2134,13 +2624,16 @@ function recap(){
  ${!fail?'<div class="requirements"><b>'+(steady(c)?'婚約':'真剣交際')+'の条件</b>'+req(c)+'</div>':''}
  </article>${guide(message)}
  ${d.drop.length?note('ほかのご縁について',d.drop.join('さん、')+'さんとは40日間予定が合わず、交際終了となりました。','warning'):''}
- ${action(key('after',!fail&&steady(c)&&go?'プロポーズへ進む '+icon('next'):'次へ '+icon('next')))}</div>`
+ ${action(forward+key('after',next+' '+icon('next'),forward?'white':''))}</div>`
+}
+function replayFilmButton(){
+ return '<div class="backline">'+btn('film','▶　もう一度演出を見る','subtle')+'</div>'
 }
 function steadyView(){
  let c=current(s);
- return `<div class="slim">${title('EXCLUSIVE　／　真剣交際','真剣交際が始まりました！')}
- ${couple(c)}${guide(c.name+'さんも同じお気持ちです。ここからは二人だけの交際です。4回以上のデートで、お金・住まい・すれ違い・お祝いについて話してくださいね。')}
- <div class="sheet inlay">${req(c)}</div>${action(key('hub','二人の予定を決める '+icon('next')))}</div>`
+ return `<div class="slim">${title('EXCLUSIVE　／　真剣交際',c.name+'さんと恋人になりました！')}
+ ${couple(c)}${autoStory(c)||guide('ここからは二人だけの交際です。4回以上のデートで、お金・住まい・すれ違い・お祝いについて話してくださいね。')}
+ <div class="sheet inlay">${req(c)}</div>${action(key('hub','二人の予定を決める '+icon('next')))}${replayFilmButton()}</div>`
 }
 function couple(c){
  return `<div class="couple">${pic(s.player,'large','happy')}${heart}${pic(c,'large','happy')}</div>`
@@ -2170,7 +2663,7 @@ function engaged(){
  ${couple(c)}
  <div class="sheet inlay center"><h2>${s.player.name} ＆ ${c.name}</h2><p>${s.proposalText}</p>
  <div class="wish"><b>数か月後</b><p>二人は婚姻届を提出。${c.promises>0?'初めてのお祝いには、二人で交わした約束を一つずつ思い出しました。':'新しい暮らしが始まりました。'}</p></div></div>
- ${action(key('result','婚活レポートを見る '+icon('next')))}</div>`
+ ${action(key('result','婚活レポートを見る '+icon('next')))}${replayFilmButton()}</div>`
 }
 function contact(){
  let config=getLinks();
@@ -2197,6 +2690,7 @@ function ending(){
  <div class="sheet report">
  <div class="evolution">${[['運命ガチャ',s.birth],['入会写真',s.photo],['最高',s.peak],['最終',tier(s)]].map(([t,v])=>`<div>${rank(v,'lg')}<span>${t}</span></div>`).join('<span class="arrow">→</span>')}</div>
  ${trend()}<div class="metrics">${metrics.map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')}</div>
+ ${st.autoDates?'<p class="fine">デート'+st.dates+'回のうち、おまかせは'+st.autoDates+'回。会話成功数は自分で答えた分です。</p>':''}
  ${moment?`<div class="wish"><b>${moment.day}日目 ・ ${moment.who}さんとの一言</b><p>「${moment.question}」</p><p>あなた「${moment.reply}」</p><small>${moment.why}</small></div>`:''}
  <h3>${st.turns?'よく選んだ会話は「'+labels[top]+'」':'次回へのヒント'}</h3><p>${idea}</p>
  <details><summary>活動の記録　${s.events.length}件</summary>${s.events.map(e=>`<div class="entry"><b>${e.day}日目　${e.title}　${rank(e.tier)}</b><p>${e.body}</p></div>`).join('')}</details>
@@ -2293,7 +2787,14 @@ function showHelp(){
  </div>${action(key('close','閉じる'))}`)
 }
 function relationshipRules(){
- return '<p>このゲームでは、同じ方と3回以上デートし、好意・信頼・警戒の条件を満たすと「真剣交際へ」を選べます。真剣交際ではさらに4回以上のデートが必要です。詳しい条件は予定画面で確認できます。</p>'
+ return '<p>同じ方と最短3回のデートで、好意・信頼・警戒の条件を満たすと、その場で「真剣交際へ」を選べます。婚約にはさらに4回以上のデートが必要です。</p><p>真剣交際を始めるときに「おまかせ」を選ぶと、1回目と3回目は各10日が自動で進みます。二人の本音は相手メモに残ります。最短15問で婚約、すべて自分で進めると最短21問です。</p>'
+}
+function confirmExclusive(c){
+ if(!c||c.status!=='dating'||!ready(c)||s.day+40>180)return;
+ dialog(c.name+'さんと真剣交際へ',`<p>真剣交際に進むと、二人は恋人になります。ほかの方との仮交際はすべて終了します。</p>
+  <label class="auto-option"><input type="checkbox" id="autoDates" checked>
+   <span><b>1回目と3回目はこはるにおまかせ</b><br>真剣交際のデートが2回、それぞれ10日ずつ自動で進みます。デート代は0円です。<br><small>チェックを外すと、毎回自分で予定を決められます。</small></span>
+  </label>${action(key('close','もう少し考える','white')+key('exclusive/'+c.id,'一人に決める','pink'))}`)
 }
 function settings(){
  let c=getLinks();
@@ -2391,6 +2892,8 @@ async function copyResults(){
 function route(raw){
  const [a,x]=raw.split('/'),n=+x;
  let stay=false;
+ if($('cinema')?.open){if(a==='skipFilm')finishCinema();return}
+ if(a==='film'){playCinema(true);return}
  if(drawing&&a!=='sound'&&a!=='reveal')return;
  if(!['say','sound','new','yes','draw','reveal','fixed','sample','opposite','replay'].includes(a))sound('tick');
  switch(a){
@@ -2442,17 +2945,23 @@ function route(raw){
   case 'say':answer(s,n);sound(s.date.feedback.hit?'high':s.date.feedback.poor?'low':'tick');break;
   case 'next':proceed(s);break;
   case 'after':afterDate(s);break;
-  case 'commit':return confirmBox(byId(s,n).name+'さんと真剣交際へ','ほかの方との仮交際をすべて終了し、二人で結婚を考える期間に入ります。','一人に決める','exclusive/'+n);
-  case 'exclusive':exclusive(s,n);sound('photo');break;
+  case 'againDate':
+    if(s.phase!=='recap'||s.focus!==n||!active(s).includes(current(s)))return;
+    afterDate(s);if(s.phase==='hub')s.phase='place';break;
+  case 'commit':return confirmExclusive(byId(s,n));
+  case 'exclusive':
+    if(!$('dialog').open||!['recap','hub'].includes(s.phase))return;
+    exclusive(s,n,!!$('autoDates')?.checked);break;
   case 'proposal':prepare(s,n);break;
   case 'ring':case 'plan':s[a]=n;s.review=false;stay=true;break;
   case 'wait':hub(s);break;
-  case 'yes':commit(s);sound(s.phase==='engaged'?'ring':'tick');break;
+  case 'yes':if(s.phase!=='propose')return;commit(s);if(s.phase!=='engaged')sound('tick');break;
   case 'result':finish(s,true,'婚約');break;
   case 'copy':copyResults();return;
   default:return
  }
- render(stay)
+ render(stay);
+ if((a==='exclusive'&&s.phase==='exclusive')||(a==='yes'&&s.phase==='engaged'))playCinema()
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-a]');

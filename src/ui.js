@@ -23,7 +23,7 @@ function home(){
  <div class="hero-pair">${play('f','女性','pink')}<div class="heartdrop">${heart}<i class="spark sp1"></i><i class="spark sp2"></i></div>${play('m','男性','cyan')}</div>
  ${saved?key('resume','続きから　'+esc(saved.player.name)+'・'+saved.day+'日目 '+icon('next'),'resume'):''}
  ${btn('challenge','<span class="toggle"></span> Fティアからの下克上モード','playmode',false,'aria-pressed="'+challenge+'"')}
- <div class="about-time">${icon('time')} 1プレイ 約10分　／　自動セーブ</div>
+ <div class="about-time">${icon('time')} 1プレイ 約5〜10分　／　自動セーブ</div>
  </section>`;window.scrollTo(0,0)
 }
 
@@ -122,19 +122,31 @@ function req(c){
  let items=[[v?'真剣交際':'デート',v?c.exclusive:c.dates,v?4:3,'回'],['好意',c.heart,v?75:c.hGoal,''],['信頼',c.trust,v?75:c.tGoal,''],['警戒',c.guard,v?35:50,'以下']];
  return `<div class="goals">${items.map(([name,val,target,unit],i)=>`<span class="${(i===3?val<=target:val>=target)?'met':''}">${(i===3?val<=target:val>=target)?'✓ ':'○ '}${name}${target}${unit}</span>`).join('')}</div>`
 }
+function autoStory(c){
+ const a=s.autoStory;
+ if(!a||!c||!steady(c))return '';
+ return `<article class="sheet auto-story">
+  <div class="row dist">${badge('真剣交際'+c.exclusive+'回目・おまかせ','rose')}<b>${a.from}日目 → ${a.to}日目</b></div>
+  <h3>${a.title}</h3><p>${a.text}</p>
+  <p class="auto-wish">${c.name}さん「${visibleWish(c,a.topic)}」</p>
+  <small>${['好意','信頼','警戒'].map((k,i)=>k+(a.delta[i]?signed(a.delta[i]):'±0')).join('　')}　／　デート代 ¥0</small>
+ </article>`
+}
 function hubView(){
  let a=active(s),ser=a.some(steady);
- let desc=ser?'結婚後のことを話し合いましょう。':'1回のデートは10日分。40日会わないと、その人との仮交際が終了します。';
+ let desc=ser?'結婚後のことを話し合いましょう。':'同じ相手と最短3回のデートで真剣交際へ。<br>1回10日。40日会わないと仮交際が終了します。';
  desc+='<br>'+btn('stages',icon('help')+'仮交際と真剣交際の違い','subtle stage-help',false,'aria-haspopup="dialog"');
  return `<div class="narrow">${title('SCHEDULE　／　'+(ser?'真剣交際':'仮交際'),a.length?(ser?'二人の未来を描こう':'次は誰と会う？'):'新しいご縁へ',a.length?desc:'')}
  ${s.notice?guide(s.notice):''}
+ ${ser&&a[0].exclusive===3?autoStory(a[0]):''}
  <div class="stack">${a.map(c=>{
-  let yes=steady(c)?proposeReady(c):ready(c),left=40-(s.day-c.last);
+  let yes=steady(c)?proposeReady(c):ready(c)&&s.day+40<=180,left=40-(s.day-c.last);
   return `<article class="sheet match">
   <div class="match-profile">${pic(c,'medium',feel(c))}<div>${brief(c)}<div class="labels">${badge((steady(c)?'真剣 ':'デート ')+(steady(c)?c.exclusive:c.dates)+'回','aqua')}${badge(styles[c.style][0])}</div></div><div class="m-bars">${meters(c)}</div>
   </div>
   ${left<=10&&!ser?note('次に会わないと交際終了','前回から30日。予定を合わせる最後の機会です。','warning'):''}
   <div class="requirements"><b>${ser?'婚約':'真剣交際'}の条件</b>${req(c)}</div>
+  ${ser&&s.autoDates&&c.exclusive===1?'<small>次のデートのあと、3回目は自動で10日進みます。</small>':''}
   <div class="row optrow">${btn('memo/'+c.id,'相手メモ','link')}${btn('split/'+c.id,'交際終了','link faint')}<div class="grow"></div>${key('place/'+c.id,'デート '+icon('next'),yes?'white compact':'compact',s.day+10>180)}${yes?key((ser?'proposal/':'commit/')+c.id,ser?'婚約へ':'真剣交際へ','pink compact'):''}</div></article>`
  }).join('')}</div>
  ${!a.length?guide('お相手探しに戻りましょう。前回の経験も、あなたのティアに反映されています。')+action(key('find','新しいお相手を探す '+icon('next'))):!ser?'<div class="backline">'+btn('fresh','今の仮交際を終了して、別のお相手を探す','subtle')+'</div>':''}</div>`
@@ -204,7 +216,13 @@ function talk(){
  </div>`
 }
 function recap(){
- let c=current(s),d=s.date,fail=c.status==='lost',go=steady(c)?proposeReady(c):ready(c);
+ let c=current(s),d=s.date,fail=c.status==='lost',go=steady(c)?proposeReady(c):ready(c)&&s.day+40<=180;
+ const canCommit=!fail&&!steady(c)&&go;
+ const autoNext=steady(c)&&s.autoDates&&c.exclusive===2&&s.day+20<=180;
+ const again=!fail&&!go&&!autoNext&&s.day+remaining(c)*10<=180;
+ const forward=canCommit?key('commit/'+c.id,c.name+'さんと真剣交際へ '+icon('next'),'pink'):
+   again?key('againDate/'+c.id,c.name+'さんと次のデートを計画 '+icon('next')):'';
+ const next=autoNext?'おまかせで10日進む':steady(c)&&go?'プロポーズへ進む':forward?'予定に戻る':'次へ';
  const message=fail?c.lost:go?steady(c)?'お二人の結婚の意思が固まったようですね。次はプロポーズです。':c.name+'さんも真剣交際を希望しています。ほかの方との仮交際を終えて、一人と向き合うか考えてみましょう。':c.guard>=50?'少し警戒しているようです。警戒が78以上のままデートを終えると交際終了です。次は仲人への相談も使ってみて。':c.heart<c.trust?'信頼を築けています。気持ちを聞きたそうなときは、好意も言葉にしてみてください。':'返事に迷ったら、相手のしぐさに注目しましょう。二人の希望も相手メモで見返せます。';
  return `<div class="slim">${title('DATE REPORT　／　'+c.dates+'回目',fail?'交際終了のお知らせ':d.hits===d.cards.length?'二人の息がぴったり！':c.name+'さんとの振り返り')}
  <article class="sheet startdate">
@@ -213,13 +231,16 @@ function recap(){
  ${!fail?'<div class="requirements"><b>'+(steady(c)?'婚約':'真剣交際')+'の条件</b>'+req(c)+'</div>':''}
  </article>${guide(message)}
  ${d.drop.length?note('ほかのご縁について',d.drop.join('さん、')+'さんとは40日間予定が合わず、交際終了となりました。','warning'):''}
- ${action(key('after',!fail&&steady(c)&&go?'プロポーズへ進む '+icon('next'):'次へ '+icon('next')))}</div>`
+ ${action(forward+key('after',next+' '+icon('next'),forward?'white':''))}</div>`
+}
+function replayFilmButton(){
+ return '<div class="backline">'+btn('film','▶　もう一度演出を見る','subtle')+'</div>'
 }
 function steadyView(){
  let c=current(s);
- return `<div class="slim">${title('EXCLUSIVE　／　真剣交際','真剣交際が始まりました！')}
- ${couple(c)}${guide(c.name+'さんも同じお気持ちです。ここからは二人だけの交際です。4回以上のデートで、お金・住まい・すれ違い・お祝いについて話してくださいね。')}
- <div class="sheet inlay">${req(c)}</div>${action(key('hub','二人の予定を決める '+icon('next')))}</div>`
+ return `<div class="slim">${title('EXCLUSIVE　／　真剣交際',c.name+'さんと恋人になりました！')}
+ ${couple(c)}${autoStory(c)||guide('ここからは二人だけの交際です。4回以上のデートで、お金・住まい・すれ違い・お祝いについて話してくださいね。')}
+ <div class="sheet inlay">${req(c)}</div>${action(key('hub','二人の予定を決める '+icon('next')))}${replayFilmButton()}</div>`
 }
 function couple(c){
  return `<div class="couple">${pic(s.player,'large','happy')}${heart}${pic(c,'large','happy')}</div>`
@@ -249,7 +270,7 @@ function engaged(){
  ${couple(c)}
  <div class="sheet inlay center"><h2>${s.player.name} ＆ ${c.name}</h2><p>${s.proposalText}</p>
  <div class="wish"><b>数か月後</b><p>二人は婚姻届を提出。${c.promises>0?'初めてのお祝いには、二人で交わした約束を一つずつ思い出しました。':'新しい暮らしが始まりました。'}</p></div></div>
- ${action(key('result','婚活レポートを見る '+icon('next')))}</div>`
+ ${action(key('result','婚活レポートを見る '+icon('next')))}${replayFilmButton()}</div>`
 }
 function contact(){
  let config=getLinks();
@@ -276,6 +297,7 @@ function ending(){
  <div class="sheet report">
  <div class="evolution">${[['運命ガチャ',s.birth],['入会写真',s.photo],['最高',s.peak],['最終',tier(s)]].map(([t,v])=>`<div>${rank(v,'lg')}<span>${t}</span></div>`).join('<span class="arrow">→</span>')}</div>
  ${trend()}<div class="metrics">${metrics.map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')}</div>
+ ${st.autoDates?'<p class="fine">デート'+st.dates+'回のうち、おまかせは'+st.autoDates+'回。会話成功数は自分で答えた分です。</p>':''}
  ${moment?`<div class="wish"><b>${moment.day}日目 ・ ${moment.who}さんとの一言</b><p>「${moment.question}」</p><p>あなた「${moment.reply}」</p><small>${moment.why}</small></div>`:''}
  <h3>${st.turns?'よく選んだ会話は「'+labels[top]+'」':'次回へのヒント'}</h3><p>${idea}</p>
  <details><summary>活動の記録　${s.events.length}件</summary>${s.events.map(e=>`<div class="entry"><b>${e.day}日目　${e.title}　${rank(e.tier)}</b><p>${e.body}</p></div>`).join('')}</details>
@@ -372,7 +394,14 @@ function showHelp(){
  </div>${action(key('close','閉じる'))}`)
 }
 function relationshipRules(){
- return '<p>このゲームでは、同じ方と3回以上デートし、好意・信頼・警戒の条件を満たすと「真剣交際へ」を選べます。真剣交際ではさらに4回以上のデートが必要です。詳しい条件は予定画面で確認できます。</p>'
+ return '<p>同じ方と最短3回のデートで、好意・信頼・警戒の条件を満たすと、その場で「真剣交際へ」を選べます。婚約にはさらに4回以上のデートが必要です。</p><p>真剣交際を始めるときに「おまかせ」を選ぶと、1回目と3回目は各10日が自動で進みます。二人の本音は相手メモに残ります。最短15問で婚約、すべて自分で進めると最短21問です。</p>'
+}
+function confirmExclusive(c){
+ if(!c||c.status!=='dating'||!ready(c)||s.day+40>180)return;
+ dialog(c.name+'さんと真剣交際へ',`<p>真剣交際に進むと、二人は恋人になります。ほかの方との仮交際はすべて終了します。</p>
+  <label class="auto-option"><input type="checkbox" id="autoDates" checked>
+   <span><b>1回目と3回目はこはるにおまかせ</b><br>真剣交際のデートが2回、それぞれ10日ずつ自動で進みます。デート代は0円です。<br><small>チェックを外すと、毎回自分で予定を決められます。</small></span>
+  </label>${action(key('close','もう少し考える','white')+key('exclusive/'+c.id,'一人に決める','pink'))}`)
 }
 function settings(){
  let c=getLinks();
@@ -470,6 +499,8 @@ async function copyResults(){
 function route(raw){
  const [a,x]=raw.split('/'),n=+x;
  let stay=false;
+ if($('cinema')?.open){if(a==='skipFilm')finishCinema();return}
+ if(a==='film'){playCinema(true);return}
  if(drawing&&a!=='sound'&&a!=='reveal')return;
  if(!['say','sound','new','yes','draw','reveal','fixed','sample','opposite','replay'].includes(a))sound('tick');
  switch(a){
@@ -521,17 +552,23 @@ function route(raw){
   case 'say':answer(s,n);sound(s.date.feedback.hit?'high':s.date.feedback.poor?'low':'tick');break;
   case 'next':proceed(s);break;
   case 'after':afterDate(s);break;
-  case 'commit':return confirmBox(byId(s,n).name+'さんと真剣交際へ','ほかの方との仮交際をすべて終了し、二人で結婚を考える期間に入ります。','一人に決める','exclusive/'+n);
-  case 'exclusive':exclusive(s,n);sound('photo');break;
+  case 'againDate':
+    if(s.phase!=='recap'||s.focus!==n||!active(s).includes(current(s)))return;
+    afterDate(s);if(s.phase==='hub')s.phase='place';break;
+  case 'commit':return confirmExclusive(byId(s,n));
+  case 'exclusive':
+    if(!$('dialog').open||!['recap','hub'].includes(s.phase))return;
+    exclusive(s,n,!!$('autoDates')?.checked);break;
   case 'proposal':prepare(s,n);break;
   case 'ring':case 'plan':s[a]=n;s.review=false;stay=true;break;
   case 'wait':hub(s);break;
-  case 'yes':commit(s);sound(s.phase==='engaged'?'ring':'tick');break;
+  case 'yes':if(s.phase!=='propose')return;commit(s);if(s.phase!=='engaged')sound('tick');break;
   case 'result':finish(s,true,'婚約');break;
   case 'copy':copyResults();return;
   default:return
  }
- render(stay)
+ render(stay);
+ if((a==='exclusive'&&s.phase==='exclusive')||(a==='yes'&&s.phase==='engaged'))playCinema()
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-a]');

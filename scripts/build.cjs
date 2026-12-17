@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const input=name=>fs.readFileSync(path.join(__dirname,'..','src',name),'utf8').trimEnd();
-const script=['data.js','engine.js','art.js','anime.js','gacha.js','ui.js'].map(input).join('\n\n');
+const script=['data.js','engine.js','art.js','anime.js','gacha.js','scenery.js','cinema.js','ui.js'].map(input).join('\n\n');
 new Function(script);
 const html=`<!doctype html>
 <html lang="ja">
@@ -12,6 +12,7 @@ const html=`<!doctype html>
 <style>
 ${input('style.css')}
 ${input('gacha.css')}
+${input('cinema.css')}
 </style>
 </head>
 <body>
@@ -20,6 +21,7 @@ ${input('gacha.css')}
 <header id="head"></header>
 <main id="stage"></main>
 <dialog id="dialog" aria-labelledby="dialogtitle"></dialog>
+<dialog id="cinema" aria-label="二人の記念日"></dialog>
 <div id="toast" aria-live="polite"></div>
 <script>
 /* 結果画面のリンク設定。空欄ならボタンを表示しません。 */

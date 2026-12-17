@@ -1,0 +1,65 @@
+/* The native modal keeps focus on the skip button, including on mobile. */
+#cinema{
+ position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+ padding:0;margin:0;border:0;border-radius:0;box-shadow:none;overflow:hidden;
+ background:#221d4d;color:#fff6dc;
+ --serif:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+ --photo:min(38vw,31svh,272px);
+ --shine:linear-gradient(130deg,#be7a30,#fffddd 23%,#f2b45b 46%,#fff2bf 72%,#b66421);
+}
+#cinema[open]{display:grid;place-items:center;isolation:isolate}
+#cinema::backdrop{background:#221941;backdrop-filter:none}
+#cinema.wedding{background:#f5d6bd;color:#6a372c}
+#cinema canvas,.film-shade,.film-flare{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.film-shade{background:radial-gradient(ellipse,#15133930,#21103f44 56%,#120e3688),linear-gradient(transparent 35%,#1911328a 73%,transparent);animation:film-dawn 1.8s both}
+.wedding .film-shade{background:radial-gradient(ellipse,#fff9eee8,#fff6e592 45%,transparent 76%)}
+.film-first,.film-event{
+ font-family:var(--serif);text-align:center;line-height:1.4;width:100%;position:absolute;
+ text-shadow:0 2px 9px #320632,0 0 20px #391936;
+}
+.wedding :is(.film-first,.film-event){text-shadow:0 2px 6px #fff,0 0 15px #fffbf1,0 0 30px #ffe6bf}
+.film-first{animation:film-confess 2.08s ease both}
+.film-first p{font-weight:700;font-size:clamp(15px,min(4.8vw,5vh),38px);letter-spacing:.05em;margin-top:.65em;text-wrap:balance}
+.film-first div,.film-date{font:600 min(4vw,2.6svh,21px)/1.2 Georgia,serif;letter-spacing:.3em}
+.film-date,.film-flourish{display:flex;align-items:center;justify-content:center;gap:14px}
+.film-date:before,.film-date:after,.film-flourish:before,.film-flourish:after{
+ content:'';height:1px;width:min(16vw,104px);background:linear-gradient(90deg,transparent,currentColor)
+}
+.film-date:after,.film-flourish:after{transform:rotate(180deg)}
+.film-event{animation:film-arrive 3.9s 1.7s both}
+.film-pair{position:relative;display:flex;align-items:center;justify-content:center;gap:calc(var(--photo)*.07);margin:clamp(8px,3svh,32px) auto min(2.5svh,23px)}
+.film-portrait{
+ width:var(--photo);aspect-ratio:1;padding:clamp(4px,.8vmin,8px);border-radius:50%;
+ background:var(--shine);box-shadow:0 0 0 1.5px #fff5d4,0 8px 38px #41122f6e,0 0 40px #ffda7975;
+ animation:film-iris .92s 1.72s cubic-bezier(.16,.7,.24,1) both
+}
+.film-portrait:nth-child(2){animation-delay:1.85s}
+.film-portrait .bust{width:100%;border-radius:50%;box-shadow:inset 0 0 0 2px #b36b385e}
+.film-jewel{position:absolute;width:calc(var(--photo)*.54);bottom:0;filter:drop-shadow(0 4px 4px #6c202f77);animation:film-seal .79s 2.05s cubic-bezier(.16,.88,.26,1.27) both}
+.jewel-star{transform-origin:center;transform-box:fill-box;animation:film-star 1.4s 2.6s ease-in-out infinite}
+.film-names{font-size:clamp(14px,min(5.5vw,3.7svh),29px);letter-spacing:.12em;animation:film-type .56s 2.14s both}
+.film-names em{margin:0 .82em;font:italic .78em Georgia,serif}
+.film-event h2{margin:1.7svh 0 .45svh;letter-spacing:.085em;font-size:clamp(21px,min(8.4vw,7.2svh),66px);animation:film-type .72s 2.24s both}
+.twilight .film-event h2{color:#fff7dc;text-shadow:0 2px 5px #48163c,0 0 18px #ec5479,0 0 32px #e44d69}
+.wedding .film-event h2{font-size:clamp(29px,min(12vw,8svh),78px);letter-spacing:.22em;padding-left:.22em;color:#8a482e}
+.film-flourish{font-size:min(4vw,2.5svh);animation:film-type .8s 2.4s both}
+.film-event p{font-size:clamp(13px,min(4.2vw,3svh),24px);letter-spacing:.13em;margin-top:1svh;animation:film-type .8s 2.55s both}
+.film-flare{background:radial-gradient(ellipse,#fffdec 6%,#ffe9b8bf 36%,transparent 75%);animation:film-flare .84s 1.45s both}
+.film-skip{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));border:1px solid #fffb;border-radius:28px;padding:10px 13px;color:white;font-size:13px;background:#25173899}
+.film-clock{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#ffe9a7;transform-origin:left;animation:film-clock 5.6s linear both}
+@keyframes film-dawn{from{opacity:0}to{opacity:1}}
+@keyframes film-clock{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes film-confess{0%,100%{opacity:0}12%{opacity:0;transform:translateY(8px)}35%,78%{opacity:1;transform:none}}
+@keyframes film-iris{from{clip-path:circle(0 at 50% 55%)}to{clip-path:circle(55% at 50% 50%)}}
+@keyframes film-star{0%,100%{opacity:.6;transform:rotate(0) scale(.5)}50%{opacity:1;transform:rotate(90deg) scale(1.2)}}
+@keyframes film-arrive{0%,100%{opacity:0}12%,92%{opacity:1}}
+@keyframes film-seal{from{transform:scale(.16) rotate(-20deg);opacity:0}to{opacity:1;transform:none}}
+@keyframes film-type{from{transform:translateY(10px);opacity:0}to{opacity:1;transform:none}}
+@keyframes film-flare{0%,100%{opacity:0}50%{opacity:.92}}
+@media(max-height:490px) and (orientation:landscape){
+ #cinema{--photo:min(36svh,24vw)}
+ .film-event h2{margin-top:.4svh}
+ .film-pair{margin-block:1.7svh}
+ .film-event p{margin-top:0}
+}
+@media(prefers-reduced-motion:reduce){.film-first,.film-flare,.film-clock{display:none}}

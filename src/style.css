@@ -194,6 +194,15 @@ button.meetcard:disabled{opacity:.87}
 .guide p{font-size:14px}
 .guide .pic{--portrait:#ffda97}
 .stage-help{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-top:9px}
+.auto-option{display:flex;align-items:flex-start;gap:10px;padding:14px;border:1px solid #cdb8da;border-radius:12px;background:#f1eafd;margin-top:16px;cursor:pointer}
+.auto-option input{flex:none;width:21px;height:21px;margin:1px 0 0;accent-color:#803e99}
+.auto-option b,.auto-wish{color:#623472}
+.auto-option small{display:block;margin-top:6px}
+.auto-story{font-size:14px;background:linear-gradient(130deg,#fff8eb,#fff1f3);margin:18px 0}
+.auto-story .row b{font-size:13px;color:#73467e;animation:jump .5s ease-out}
+.auto-story h3{margin:9px 0 2px}
+.auto-wish{padding:8px 11px;border-radius:9px;background:#f1e5f7;margin:8px 0}
+.auto-story small{color:#72516c}
 .relationship{list-style:none;padding:0;margin:0 0 16px;counter-reset:step}
 .relationship li{position:relative;counter-increment:step;padding-left:38px}
 .relationship li+li{margin-top:14px}

@@ -90,8 +90,8 @@ function tests() {
 
   // The reward is set at the start of a date. An early promotion must not
   // make later answers worth less than the same answers in reverse order.
-  function firstDate(start, turns = 3) {
-    const s = enroll(7349, 'f');
+  function firstDate(start, turns = 3, gender = 'f') {
+    const s = enroll(7349, gender);
     adjust(s, start * TIER_STEP, 'start');
     board(s);
     s.selected = [0, 1, 2];
@@ -138,6 +138,105 @@ function tests() {
   resumed.phase = 'talk';
   const critical = resumed.date.cards.findIndex(t => t.kind === 'critical');
   assert.deepEqual(resumed.date.cards.map(() => turn(resumed)), critical ? [6, 13, 7] : [12, 7, 7]);
+
+  // A short playthrough still has seven dates and six memories. Only the
+  // first and third steady dates elapse automatically, with no player answers.
+  const restore = s => JSON.parse(JSON.stringify(s));
+  function completeDate(s) {
+    beginDate(s, s.focus, 0);
+    assert.equal(s.phase, 'intro');
+    assert.equal(s.autoStory, undefined);
+    s.phase = 'talk';
+    s.date.cards.forEach(() => turn(s));
+    assert.equal(s.phase, 'recap');
+  }
+  for (const gender of ['f', 'm']) {
+    const s = firstDate(0, 3, gender);
+    s.date.cards.forEach(() => turn(s));
+    afterDate(s);
+    completeDate(s);
+    const tooEarly = restore(s);
+    exclusive(s, s.focus, true);
+    assert.deepEqual(s, tooEarly, 'two dates cannot start an exclusive relationship');
+    afterDate(s);
+    completeDate(s);
+    assert.equal(s.day, 38);
+    assert.equal(ready(current(s)), true);
+
+    const late = restore(s);
+    late.day = 141;
+    exclusive(late, late.focus, true);
+    assert.equal(late.phase, 'recap');
+    assert.equal(late.day, 141);
+    assert.equal(current(late).status, 'dating');
+    const lastChance = restore(s);
+    lastChance.day = 140;
+    exclusive(lastChance, lastChance.focus, true);
+    hub(lastChance);
+    completeDate(lastChance);
+    afterDate(lastChance);
+    completeDate(lastChance);
+    afterDate(lastChance);
+    assert.equal(lastChance.day, 180);
+    assert.equal(lastChance.phase, 'propose');
+
+    const manual = restore(s);
+    delete manual.autoDates;
+    delete manual.stats.autoDates;
+    exclusive(manual, manual.focus);
+    hub(manual);
+    for (let i = 1; i <= 4; i++) {
+      completeDate(manual);
+      afterDate(manual);
+      assert.equal(manual.day, 38 + i * 10);
+      assert.equal(manual.autoStory, undefined);
+    }
+    assert.equal(manual.stats.turns, 21);
+    assert.equal(manual.phase, 'propose');
+
+    const score = s.score, c = current(s);
+    c.guard = 8;
+    const {heart, trust} = c;
+    exclusive(s, c.id, true);
+    assert.equal(s.phase, 'exclusive');
+    assert.equal(s.autoDates, true);
+    assert.deepEqual([s.autoStory.from, s.autoStory.to, c.last, s.day], [38, 48, 48, 48]);
+    assert.deepEqual([c.heart, c.trust, c.guard], [heart + 4, trust + 4, 5]);
+    assert.equal(s.score, score);
+    assert.equal(s.stats.turns, 9);
+    assert.equal(s.stats.autoDates, 1);
+    assert.equal(s.autoStory.topic, c.topics[2]);
+    assert.ok(s.events.at(-1).body.includes(visibleWish(c, s.autoStory.topic)));
+    const saved = restore(s);
+    exclusive(s, c.id, true);
+    afterDate(s);
+    assert.deepEqual(s, saved);
+    const declined = restore(saved);
+    split(declined, current(declined), 'お別れ');
+    assert.equal(declined.autoStory, undefined);
+    assert.equal(declined.autoDates, false);
+
+    hub(saved);
+    completeDate(saved);
+    const scoreBefore = saved.score;
+    afterDate(saved);
+    const partner = current(saved);
+    assert.deepEqual([saved.autoStory.from, saved.autoStory.to, partner.last, saved.day], [58, 68, 68, 68]);
+    assert.equal(saved.autoStory.topic, partner.topics[4]);
+    assert.equal(saved.stats.autoDates, 2);
+    assert.equal(saved.score, scoreBefore);
+    const secondSave = restore(saved);
+    afterDate(saved);
+    assert.deepEqual(saved, secondSave);
+    completeDate(saved);
+    afterDate(saved);
+    assert.equal(saved.phase, 'propose');
+    assert.deepEqual([saved.day, saved.stats.dates, partner.dates, partner.exclusive], [78, 7, 7, 4]);
+    assert.equal(saved.cash, manual.cash);
+    assert.equal(saved.spent, manual.spent);
+    assert.deepEqual(partner.clues, partner.topics);
+    assert.deepEqual([saved.stats.turns, saved.stats.hits, saved.stats.attempts, partner.promises], [15, 15, 4, 4]);
+  }
 
   // Count one extra date if the minimum number has been met but affection is short.
   for (const [status, day, goal] of [['dating', 130, 45], ['steady', 170, 75]]) {
@@ -253,5 +352,5 @@ function tests() {
     assert.equal(low, 500);
     assert.equal(high, 500);
   }
-  console.log('OK — 64人の初期ランク、旧セーブの再挑戦、下克上1,000件、ガチャと撮影50,000件、日数とティア推移、固定ルート、逆転・転落計2,000件、紹介600一覧');
+  console.log('OK — 64人の初期ランク、旧セーブの再挑戦、下克上1,000件、ガチャと撮影50,000件、日数とティア推移、最短3回からの真剣交際と自動15問・手動21問、固定ルート、逆転・転落計2,000件、紹介600一覧');
 }
