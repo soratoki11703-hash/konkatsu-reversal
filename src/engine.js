@@ -18,17 +18,23 @@ const active=s=>s.people.filter(c=>c.status==='dating'||c.status==='steady');
 const current=s=>byId(s,s.focus);
 const steady=c=>c.status==='steady';
 const visibleWish=(c,i)=>memories[i][3][c.mem[i]];
+const castIds=["M01","M02","F01","F02","F03","F04","F05","F06","F07","F08","F09","F10","F11","F12","F13","F14","F15","F16","F17","F18","F19","F20","F21","F22","F23","F24","F25","F26","F27","F28","F29","F30","F31","F32","M03","M04","M05","M06","M07","M08","M09","M10","M11","M12","M13","M14","M15","M16","M17","M18","M19","M20","M21","M22","M23","M24","M25","M26","M27","M28","M29","M30","M31","M32"],castNames=["健太","蓮","ひなた","詩織","美咲","玲奈","愛花","真由","杏奈","結衣","香織","菜々","千尋","あかり","咲","瑠璃","希","真希","文香","花梨","潤","萌","セナ","緑","絵美里","莉子","環","夏美","すみれ","洋子","夏帆","葵","ユナ","花音","悠斗","翔太","大輔","和也","涼","直樹","誠","陸","俊介","晴人","理央","岳","伊織","修平","圭介","光","宗一郎","優作","隼人","博","新","冬真","達也","薫","智也","航平","朝陽","英司","ミンジュン","慧"];
+const pools={m:[],f:[]};castIds.forEach((id,i)=>pools[id[0].toLowerCase()].push(i));
+function castBook(){
+ const group=(label,list)=>'<details><summary>'+label+'</summary>'+list.map(cast=>'<h4>'+castNames[cast]+'</h4><div class="castdemo">'+face({cast},'neutral','before')+face({cast},'happy','studio')+'</div>').join('')+'</details>';
+ return '<details class="castbook"><summary>主人公64人の撮影前後を見る</summary><p>左が運命ガチャ、右が相談所での写真です。</p>'+group('韓国アイドル風の4人',[22,32,52,62])+['f','m'].map(g=>seq(4).map(i=>group((g==='f'?'女性':'男性')+'　'+(8*i+1)+'〜'+(8*i+8),pools[g].slice(i*8,i*8+8))).join('')).join('')+'</details>'
+}
 function initGame(seed,g,challenge=false){
  let rng=prng(seed),birth=challenge?0:pick(rng,[0,0,1,1,2,2,2,3,3,3,4,4,4,5,5,6,6]);
  const player={g,name:pick(rng,names[g]),face:int(rng,1,990000),age:int(rng,25,42),job:pick(rng,jobs),
  height:g==='f'?int(rng,149,177):int(rng,159,191),salary:10*int(rng,24,47+6*birth),skill:int(rng,0,7),quirk:int(rng,0,7)};
- const photo=Math.min(6,birth+pick(rng,[0,1,1,1,1,2,2,3])+(player.quirk===4?1:0));
+ rng();const photo=birth;player.cast=pools[g][player.face%32];player.name=castNames[player.cast];
  let fund=10000*Math.round(player.salary*int(rng,5,13)*.01);
  let s={v:1,seed,challenge,player,birth,photo,score:photo*12+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
- wave:0,people:[],phase:'profile',focus:-1,selected:[],meet:[],want:[],steadyCount:0,
+ wave:0,people:[],phase:'drawn',focus:-1,selected:[],meet:[],want:[],steadyCount:0,
  stats:{met:0,dated:0,dates:0,turns:0,hits:0,wrong:0,missRow:0,combo:0,hints:0,types:[0,0,0],mem:0,attempts:0,loss:0},
  events:[],bag:{},notice:'',plan:0,ring:0,review:false};
- logEvent(s,'入会写真',birth===photo?RANK[photo]+'ティアで活動開始。':RANK[birth]+'から'+RANK[photo]+'へ。撮影で第一印象が変わった。');
+
  return s
 }
 function adjust(s,d){
@@ -46,12 +52,12 @@ function tick(s,n){
 function board(s){
  let rng=prng(s.seed+7919*(++s.wave)),g=female(s)?'m':'f',n=female(s)?cap(1+tier(s)+int(rng,0,2),1,8):0;
  s.incoming=n;s.people=[];s.selected=[];s.want=[];s.meet=[];s.focus=-1;
- const deck=shuffle(prng(s.seed+715*(Math.floor((s.wave-1)/4)+1)),names[g]);
+ const deck=shuffle(prng(s.seed+715),pools[g]);
  const qty=Math.max(6,n+2),hobbies=shuffle(rng,passions);
  for(let i=0;i<qty;i++){
    let id=(s.wave-1)*10+i,seed=int(rng,121,15678920);
    let pref=int(rng,0,styles.length-1),fit=int(rng,0,3),rank=int(rng,0,6);
-   const c={id,seed,name:deck[id%40],face:int(rng,1,999999),g,age:int(rng,25,42),salary:10*int(rng,27,80+5*rank),height:g==='f'?int(rng,150,176):int(rng,160,189),
+   const cast=deck[id%deck.length];const c={id,seed,cast,name:castNames[cast],face:int(rng,1,999999),g,age:int(rng,25,42),salary:10*int(rng,27,80+5*rank),height:g==='f'?int(rng,150,176):int(rng,160,189),
     job:pick(rng,jobs),hobby:hobbies[i],rank,style:pref,trait:int(rng,0,ntraits.length-1),favorite:int(rng,0,3),wish:int(rng,0,4),
     mem:seq(6).map(()=>int(rng,0,2)),inbound:i<n,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
     intro:pick(rng,['お茶を飲むのも忘れて、趣味の話で盛り上がりました。','帰り際、緊張がほどけてやっと笑顔が見えました。','お互いの仕事の話をしているうちに、あっという間に一時間。','言葉の間が心地よく、飾らずに過ごせました。','休日の話から、意外な共通点が見つかりました。','たまに会話が止まっても、丁寧に言葉を選んでくれました。']),
@@ -264,4 +270,3 @@ function commit(s){
  s.proposalText=plans[s.plan][0]+'。'+(female(s)?'二人で新しい一歩を踏み出しました。':s.ring?'婚約指輪も渡しました。':'指輪は後日、二人で選ぶ約束をしました。');
  s.phase="engaged"
 }
-
