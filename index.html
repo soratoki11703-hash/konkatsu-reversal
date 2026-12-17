@@ -688,9 +688,30 @@ body.home #scrim{display:block;background:linear-gradient(#49244329,transparent 
 .cast-slot .candidate .pic:has(.person64){background:#ffeddd}
 .arena-pic .person64.sad{filter:saturate(.6) brightness(.93)}
 .arena-pic .person64.joy,.arena-pic .person64.warm{filter:saturate(1.19) brightness(1.04)}
-.arena-pic .person64:is(.warm,.joy,.shy,.sad):after{content:"♥";display:block;margin:5% auto 0 10%;font-size:clamp(16px,3vw,30px);color:#ed407c;text-shadow:0 1px 4px white}
-.arena-pic .person64.sad:after{content:"…";color:#594c89}
-.arena-pic .person64.shy:after{content:"✦";color:#ec9316}
+.emote{
+ position:absolute;top:-2%;right:-6%;width:clamp(31px,33%,56px);
+ color:#442f54;filter:drop-shadow(0 2px 1px #321e4e3d);pointer-events:none;
+ transform-origin:14% 87%;animation:emote-pop .28s cubic-bezier(.2,.8,.43,1.28) both
+}
+.emote-tilt{transform:rotate(7deg)}
+@media(max-width:650px){
+ .emote{right:0;width:clamp(31px,31%,52px)}
+}
+@media(max-width:390px) and (max-height:755px){
+ .emote{top:-19%;right:-5%}
+}
+.emote-nod{animation:emote-pop .26s both,emote-nod .4s .25s ease-in-out 2}
+.emote-hop{animation:emote-pop .28s both,emote-hop .4s .26s ease-out 2}
+.emote-bow{animation:emote-pop .28s both,emote-bow .48s .25s ease both}
+.emote-eyes,.emote-accent{transform-box:fill-box;transform-origin:center}
+.emote-eyes{animation:emote-blink 3.9s .6s infinite}
+.emote-accent{animation:emote-pulse .46s .25s ease-in-out 2}
+@keyframes emote-pop{from{opacity:0;scale:.42}to{opacity:1;scale:1}}
+@keyframes emote-nod{50%{transform:translateY(6%) rotate(7deg)}}
+@keyframes emote-hop{45%{transform:translateY(-10%) rotate(-5deg)}}
+@keyframes emote-bow{to{transform:translateY(9%) rotate(8deg)}}
+@keyframes emote-blink{0%,37%,42%,100%{transform:scaleY(1)}39%{transform:scaleY(.1)}}
+@keyframes emote-pulse{50%{transform:scale(1.15) rotate(6deg)}}
 .castbook summary{cursor:pointer;padding:8px 0}
 .castbook .castdemo{margin:5px auto 14px}
 .castbook h4{font-size:15px;margin:10px 0 0}
@@ -855,6 +876,7 @@ body.home #scrim{display:block;background:linear-gradient(#49244329,transparent 
 }
 .fate-panel h1{font-size:clamp(22px,3.3svh,29px);letter-spacing:.09em}
 .fate-panel h1 small{font-size:.58em;margin-left:4px}
+.shot-note{font-size:clamp(12px,3.4vw,14px);text-wrap:balance;word-break:auto-phrase;line-height:1.45;color:#694a64;margin:3px auto 5px}
 .fate-panel p{font-size:clamp(12px,3.5vw,14px);color:var(--shade);font-weight:800;margin:2px auto 9px}
 .fate-stats{display:grid;grid-template-columns:repeat(3,1fr) 1.25fr;margin:10px auto 15px;color:#765972;font-size:12px;border-top:1px solid #d4b2bf80;padding-top:9px}
 .fate-stats div+div{border-left:1px solid #d4b2bf80}
@@ -917,11 +939,84 @@ const LINKS = { name: "", line: "", site: "" };
 "use strict";
 
 const RANK=['F','E','D','C','B','A','S'];
+const rankDescriptions=[
+ 'あくびやくしゃみの途中など、撮り直したい瞬間',
+ '視線が手元に向いたり、小物に顔が隠れたりした一枚',
+ '食事や練習など、活動の様子が中心のスナップ',
+ '趣味や仕事の合間にその人らしさが見える一枚',
+ '表情やポーズを背景が引き立てる一枚',
+ '光や衣装、構図が印象に残るポートレート',
+ '舞台や映画の主役を思わせる、とっておきの一枚'
+];
 const labels=['共感','提案','好意'];
-const names={
- f:'美月 紗季 由衣 里奈 琴音 莉子 葵 遥 香澄 楓 彩花 茜 花音 凛 夏希 皐月 玲奈 彩乃 結菜 絵梨 真央 理沙 穂香 七海 環 小春 芽衣 花 紬 真帆 あかり 千尋 明日香 杏 菜月 鈴 千夏 菜々 美緒 希実'.split(' '),
- m:'湊 直樹 蓮 涼太 悠人 颯太 翔 渉 和真 蒼 樹 祐介 律 亮平 拓海 大地 旭 悠真 健太 翔平 拓也 圭 智也 隼人 瑛太 直人 晴 蓮司 朔 大輝 司 誠 和也 仁 柊 一成 怜 直哉 諒 陸'.split(' ')
-};
+// [art ID, character, opening rank, what stands out in the original shot].
+// Saves refer to the array index. Keep this order stable, even when a rank changes.
+const castData=[
+ ['M01','健太','D','ラーメンを前に笑顔。丼と箸も大きく写った一枚。'],
+ ['M02','蓮','A','ジムの光を背に、腕を組んでまっすぐカメラへ。'],
+ ['F01','ひなた','D','ケーキをひと口。おやつの時間を切り取った一枚。'],
+ ['F02','詩織','F','髪をかき上げている途中。前髪が目元にかかった瞬間。'],
+ ['F03','美咲','A','街の光に白いシャツが映え、サングラス越しに笑顔。'],
+ ['F04','玲奈','C','木漏れ日の中を駆け抜ける、真剣な横顔。'],
+ ['F05','愛花','B','観覧車を背にピース。カメラに向けた笑顔が主役。'],
+ ['F06','真由','F','部屋着でソファに寝転んだままのオフショット。'],
+ ['F07','杏奈','A','夜のレストランで、黒のジャケットとグラスが好相性。'],
+ ['F08','結衣','E','ぬいぐるみに顔を寄せ、目を閉じてくつろぐ一枚。'],
+ ['F09','香織','F','電車のつり革につかまり、思わず目を閉じた瞬間。'],
+ ['F10','菜々','F','目覚めたばかり。布団の中であくびをした瞬間。'],
+ ['F11','千尋','A','街路樹の光を浴びて、音楽に浸る横顔が際立つ。'],
+ ['F12','あかり','E','部屋着でゲームに夢中。視線は画面にくぎ付け。'],
+ ['F13','咲','D','壁を登ってガッツポーズ。達成感が伝わる一枚。'],
+ ['F14','瑠璃','S','ジュエリーの光をまとい、映画のワンシーンのような一枚。'],
+ ['F15','希','B','和室の光と着物の柄が、抹茶をたてる笑顔を引き立てる。'],
+ ['F16','真希','C','工房でろくろに向かう、真剣なまなざし。'],
+ ['F17','文香','E','荷物を運ぶ途中。手前の段ボールに目が行く一枚。'],
+ ['F18','花梨','D','畑で土をいじりながら、ふとこぼれた笑顔。'],
+ ['F19','潤','B','海沿いのスケートボード。青空と弾ける笑顔が印象的。'],
+ ['F20','萌','C','タンバリンを片手に熱唱。楽しさが伝わる一枚。'],
+ ['F21','セナ','S','ピンクのスポットライトを浴び、客席へ指ハート。'],
+ ['F22','緑','C','山の光の中、絵筆を手にふと振り向いた一枚。'],
+ ['F23','絵美里','B','ライブの照明とサックスの金色が、笑顔を引き立てる。'],
+ ['F24','莉子','C','工房で寸法を確かめる、集中した横顔。'],
+ ['F25','環','B','ホールに響く弦の音まで伝わるような、穏やかな表情。'],
+ ['F26','夏美','D','グローブ越しの鋭い視線。練習中の一瞬。'],
+ ['F27','すみれ','S','花と柔らかな逆光に包まれ、ピアノにもたれて視線を送る。'],
+ ['F28','洋子','D','市で見つけた器を手に、思わず笑顔になった瞬間。'],
+ ['F29','夏帆','A','水しぶきに光が差し、海辺の笑顔が鮮やかに映える。'],
+ ['F30','葵','E','部屋で猫たちに囲まれ、目を閉じて頬ずり。'],
+ ['F31','ユナ','S','青いステージに衣装が輝き、客席に手を伸ばす瞬間。'],
+ ['F32','花音','C','花束を抱えて振り返る、自然な笑顔。'],
+ ['M03','悠斗','B','カフェの窓辺で頬づえ。花と目線が印象的な一枚。'],
+ ['M04','翔太','D','ヘッドセットを着けて対戦中。笑い声が聞こえそう。'],
+ ['M05','大輔','D','グラウンドで汗を拭いながら笑う、練習の合間の一枚。'],
+ ['M06','和也','E','新聞を広げてひと息。視線は紙面に落ちている。'],
+ ['M07','涼','S','夕日を背にバイクからこちらを見据える、映画の主役のような一枚。'],
+ ['M08','直樹','E','読書に夢中。開いた本で口元が隠れている。'],
+ ['M09','誠','F','居酒屋でひと口。食べている真っ最中の一枚。'],
+ ['M10','陸','C','ダンベルを手に、ジムで弾ける笑顔。'],
+ ['M11','俊介','F','夜更けのデスクで、思わずあくびが出た瞬間。'],
+ ['M12','晴人','B','桜並木を犬と走る、動きと笑顔がそろった一枚。'],
+ ['M13','理央','B','花に囲まれた会場で、正装してマイクを握る笑顔。'],
+ ['M14','岳','D','登山の途中でひと息。山道の険しさが伝わる。'],
+ ['M15','伊織','A','ギャラリーの照明に、作品を眺める横顔が浮かぶ。'],
+ ['M16','修平','E','釣り糸が絡まって大慌て。視線は手元へ。'],
+ ['M17','圭介','C','パン生地をこねながら、粉まみれで笑う一枚。'],
+ ['M18','光','S','青い照明とライブの熱気を背に、ステージで決めポーズ。'],
+ ['M19','宗一郎','D','靴を丁寧に磨く手元と、作業中の横顔。'],
+ ['M20','優作','F','洗濯物を抱えてくしゃみ。目をつぶった瞬間。'],
+ ['M21','隼人','S','紫の光が銀髪を照らし、ステージからこちらへ手を伸ばす。'],
+ ['M22','博','F','寝起きに目をこすっている、布団の中の一枚。'],
+ ['M23','新','C','泳いだ後、ゴーグルを上げてカメラに笑顔。'],
+ ['M24','冬真','A','駅の光にスーツが映え、時計を確認する姿が絵になる。'],
+ ['M25','達也','C','整備の手を止め、額の汗を拭う笑顔。'],
+ ['M26','薫','B','色とりどりの花を手にした、明るい店先での笑顔。'],
+ ['M27','智也','E','毛布にくるまって大笑い。前髪で目元が隠れている。'],
+ ['M28','航平','C','祭りの屋台で、湯気の向こうから満面の笑み。'],
+ ['M29','朝陽','A','バラと木漏れ日が、カメラ越しの笑顔を引き立てる。'],
+ ['M30','英司','B','厨房の暖かな光の中、仕上げに集中する職人の表情。'],
+ ['M31','ミンジュン','S','青い光の中で白い衣装が輝く、ステージの決めカット。'],
+ ['M32','慧','C','犬にそっと顔を寄せる、穏やかな日常の一枚。']
+];
 const jobs='書店員 営業職 編集者 公務員 薬剤師 建築士 看護師 エンジニア 研究職 調理師 教員 デザイナー 税理士 理学療法士 広報 美容師 保育士 販売職 動画編集者 事務職'.split(' ');
 const skills=[
  ['聞き上手','共感が届くと、信頼がさらに2上がる。'],
@@ -990,21 +1085,155 @@ const plans=[
 ];
 const rings=[['一緒に選ぶ',0],['シンプル',100000],['定番の一粒',250000],['ダイヤモンド',400000],['ブランド',700000]];
 const cue=[
- ['声が少し小さくなった。まだ続きを話したそう。','「うまく言えないな」とつぶやいて、言葉を探している。','小さく息をついた。もう少し聞いてほしそうだ。','言葉を選びながら、ぽつりぽつりと話している。','「わかる」と言ってほしそうに、こちらを見る。','少しうつむいて、言いかけた言葉を飲み込んだ。'],
- ['スマホを取り出した。何か決めて帰りたいみたい。','前のめりになり、具体的な話を待っている。','「何かいい案、あるかな」と、考え込んでいる。','手帳を開いて、次にどうするか相談したそうだ。','メモを取るようなしぐさ。話を前に進めたそう。','「あなたならどうする？」と、身を乗り出した。'],
- ['目が合ったまま、少し照れたように笑った。','肩の距離が、さっきより近い。','こちらの手にそっと触れて、頬を赤らめた。','そっと名前を呼び、こちらの気持ちを探るように見つめた。','話し終えると、こちらにそっと身を寄せた。','こちらの気持ちを確かめたそうに、そっと微笑んだ。']
+ [
+  '声が少し小さくなった。まだ続きを話したそう。',
+  '「うまく言えないな」とつぶやいて、言葉を探している。',
+  '小さく息をついた。もう少し聞いてほしそうだ。',
+  '言葉を選びながら、ぽつりぽつりと話している。',
+  '「わかる」と言ってほしそうに、こちらを見る。',
+  '少しうつむいて、言いかけた言葉を飲み込んだ。',
+  '「変かな、こういうの」と、眉尻を下げて笑った。',
+  'こちらがうなずくと、ほっとした顔でまた口を開きかけた。',
+  '両手をぎゅっと握った。胸の内を打ち明けたそうだ。',
+  '「この感じ、伝わるかな」と、心細そうに目を上げた。',
+  '袖口を指先でいじりながら、何度も言い直している。',
+  '「もう少し話してもいい？」と、おそるおそる顔を上げた。',
+  '「なんていうか……」と、口元に手をやって考え込んだ。',
+  '胸に手を当てて、自分の気持ちを確かめるように話している。',
+  '遠くに目をやった。「本当はね」と、話はまだ続きそうだ。',
+  '「こういうこと、ないですか？」と、少し困ったように笑った。',
+  '話し終えたかと思うと、「あのね」ともう一度息を吸った。',
+  'こちらの相づちを待つように、話の合間に何度も顔をのぞく。'
+ ],
+ [
+  'スマホを取り出した。何か決めて帰りたいみたい。',
+  '前のめりになり、具体的な話を待っている。',
+  '「何かいい案、あるかな」と、首をかしげた。',
+  '手帳を開いて、次にどうするか相談したそうだ。',
+  'メモを取るようなしぐさ。話を前に進めたそう。',
+  '「あなたならどうする？」と、身を乗り出した。',
+  '指を一本立てて、「まず何から始めようか」と考えている。',
+  '「二人でできること、あるかな」と、こちらに向き直った。',
+  '手のひらに指で何か書きながら、段取りを考えている。',
+  '眉を上げて「何か思いついた？」と聞いてきた。',
+  '両手を天秤のように動かした。いくつか案を比べたいようだ。',
+  'スマホのメモを開き、候補を書き出す準備をしている。',
+  '腕を組んでしばらく考え、「どう動くのがいいかな」と一言。',
+  '「試しに何かやってみる？」と、少し弾んだ声になった。',
+  'スマホのカレンダーを開いて、空いている日を指でなぞった。',
+  '「何かいい手、ないかなあ」と、あごに手を当てた。',
+  '指を折りながら、今できそうなことを数え始めた。',
+  'ぴんと背筋を伸ばして、「じゃあ、次はどうしようか？」'
+ ],
+ [
+  '目が合うと、少し照れたように笑った。',
+  '肩が触れそうなほど、さっきより距離が近い。',
+  'こちらの手にそっと触れて、頬を赤らめた。',
+  '小さな声で名前を呼び、こちらの気持ちを探るように見つめた。',
+  '話し終えると、こちらにそっと身を寄せた。',
+  'こちらの気持ちを確かめたそうに、やわらかく微笑んだ。',
+  '目をそらして笑った。耳までほんのり赤くなっている。',
+  '「二人でいると、時間が短いね」と、名残惜しそうに目を細めた。',
+  '口元を手で隠したけれど、うれしそうな笑みがこぼれた。',
+  'こちらを見つめたまま、ふっと二人の間に甘い沈黙が流れた。',
+  '「なんだか照れるね」と、熱くなった頬を手であおいだ。',
+  '指先がふと重なった。目が合っても、手を離さない。',
+  '一度目をそらしてから、もう一度、照れくさそうに見つめてきた。',
+  '「今、どんなふうに思ってくれてる？」と、はにかんだ。',
+  '名前を呼ばれて振り向くと、照れ隠しのように小さく笑った。',
+  '「もう少し、そばにいてもいい？」と、声が甘くなった。',
+  'こちらと目が合うたびに、頬がゆるむのを隠せないようだ。',
+  '少し赤くなった顔で、こちらからの一言を待っている。'
+ ]
 ];
 const responses=[
- ['そうなんです。そこ、気づいてくれたんですね。','なんだか、安心して話せます。','もう少しだけ、話してもいいですか？','うん。言葉にしてみてよかったです。','そう言ってもらえるの、ほっとします。'],
- ['話してると、だんだんイメージが湧いてきます。','いいですね。それなら二人でできそう。','その手がありましたね。覚えておきます。','そこまで考えてくれたんですね。うれしい。','一緒なら、うまくいきそうな気がします。'],
- ['そんなふうに思ってくれてたんだ。うれしいな。','……もうちょっと、このまま一緒にいたいです。','あれ、今ちょっとドキッとしました。','そんなこと言われたら、照れちゃいます。','今日は会えてよかった。心からそう思います。']
+ [
+  'そうなんです。そこ、気づいてくれたんですね。',
+  'なんだか、安心して話せます。',
+  'もう少しだけ、話してもいいですか？',
+  'うん。言葉にしてみてよかったです。',
+  'そう言ってもらえるの、ほっとします。',
+  'ああ、ちゃんと伝わったんだ。よかった。',
+  'ふふ、気づいたらずいぶん話しちゃってますね。',
+  'その顔を見ると、つい何でも話したくなっちゃう。',
+  'うん、聞いてくれてありがとう。なんだか肩の力が抜けました。',
+  'そうやって耳を傾けてくれるの、うれしいです。',
+  '実はね、もうひとつ聞いてほしいことがあって。',
+  'あれ、こんなにすんなり話せると思わなかったな。'
+ ],
+ [
+  '話してると、だんだんイメージが湧いてきます。',
+  'いいですね。それなら二人でできそう。',
+  'その手がありましたね。覚えておきます。',
+  'そこまで考えてくれたんですね。うれしい。',
+  '一緒なら、うまくいきそうな気がします。',
+  'あ、それいい！　もう少し詳しく聞かせてください。',
+  'うん、そうしましょう。今の、忘れないようにしなきゃ。',
+  '二人で考えると、こんな案が出てくるんですね。',
+  'なるほど、そうきたか。ちょっと楽しみになってきた。',
+  'それなら無理なくできそう。うん、それがいいな。',
+  'そういうの、待ってました。顔に出ちゃいました？',
+  'いいなあ、それ。さっそく試してみたくなりました。'
+ ],
+ [
+  'そんなふうに思ってくれてたんだ。うれしいな。',
+  '……もうちょっと、このまま一緒にいたいです。',
+  'あれ、今ちょっとドキッとしました。',
+  'そんなこと言われたら、照れちゃいます。',
+  '今日は会えてよかった。心からそう思います。',
+  '待って、今のもう一回聞いてもいいですか？',
+  'ふふっ。だめだ、顔がゆるんじゃう。',
+  'こっちを見て言ってくれるの、ずるいなあ。',
+  '今、顔が赤いの、ばれてます？',
+  'その一言、帰ってからも思い出しそうです。',
+  'うれしい。私も、もっと素直になっていいのかな。',
+  '……見つめたままだと、何を言うか忘れちゃいますね。'
+ ]
 ];
 const missed=[
- ['ごめんなさい、今はもう少しだけ話を聞いてほしかったかも。','いったん、気持ちを整理してもいいですか？','もう少しゆっくり話したかったな。'],
- ['うん。で、実際にはどうしましょう？','もうちょっと先のこと、決められたらよかったな。','それもいいけど、具体的な話もしたいです。'],
- ['……そっか。私たち、まだちょっと距離がありますね。','あなたがどう思ってるのか、もう少し聞けたらな。','今日はもう少し、素直な気持ちを聞いてみたかったな。']
+ [
+  'ごめんなさい、今はもう少しだけ話を聞いてほしかったかも。',
+  'いったん、気持ちを整理してもいいですか？',
+  'もう少しゆっくり話したかったな。',
+  'あ、待って。まだ話の続きがあって……。',
+  'うーん。うまく伝えられなかったかな。',
+  'そっか……ちょっと、気持ちが追いつかなくて。',
+  'こういう気持ち、わかってもらえるかなって思ってたんです。',
+  'ええと、もう少しだけ、この話をしてもいいですか？'
+ ],
+ [
+  'うん。で、実際にはどうしましょう？',
+  'もうちょっと先のこと、決められたらよかったな。',
+  'それもいいけど、具体的な話もしたいです。',
+  'あれ……次にどうするか、まだ決まってないですよね。',
+  'うーん。何か一つでも、今できることってないかな。',
+  'そうですか。何かいい方法、一緒に考えたかったな。',
+  'それで、もし二人でやるなら、何から始めます？',
+  '……もう少し、案を出し合えるとうれしいです。'
+ ],
+ [
+  '……そっか。私たち、まだちょっと距離がありますね。',
+  '私のこと、どう思ってるのか聞けたらな。',
+  '今日はもう少し、素直な気持ちを聞いてみたかったな。',
+  'あ、うん……私だけ、ちょっと浮かれてたかな。',
+  'そっか。今、少しだけ期待しちゃいました。',
+  '私と一緒にいて、楽しいですか？　少し不安になって。',
+  '……もう少し近づけた気がしてたんですけどね。',
+  'ごめんなさい。今、ちょっと寂しかったです。'
+ ]
 ];
-const lukewarm=['なるほど。そういう考えもありますね。','そうなんですね。少し考えてみます。','うん、そういうのもありですね。','あ、そうなんだ。教えてくれてありがとう。'];
+const lukewarm=[
+ 'なるほど。そういう考えもありますね。',
+ 'そうなんですね。少し考えてみます。',
+ 'うん、そういうのもありですね。',
+ 'あ、そうなんだ。教えてくれてありがとう。',
+ 'へえ、ちょっと意外でした。',
+ 'ふふ、そう来るとは思わなかったな。',
+  'あれ、今の顔、そんなに不思議そうでした？',
+ 'うん……言ってくれて、ありがとう。',
+ 'ああ、そういうことなんですね。',
+ 'なんだか、あなたらしい答えですね。'
+];
 
 
 // Speaker, empathic reply, practical reply, affectionate reply.
@@ -1115,17 +1344,23 @@ const active=s=>s.people.filter(c=>c.status==='dating'||c.status==='steady');
 const current=s=>byId(s,s.focus);
 const steady=c=>c.status==='steady';
 const visibleWish=(c,i)=>memories[i][3][c.mem[i]];
-const castIds=["M01","M02","F01","F02","F03","F04","F05","F06","F07","F08","F09","F10","F11","F12","F13","F14","F15","F16","F17","F18","F19","F20","F21","F22","F23","F24","F25","F26","F27","F28","F29","F30","F31","F32","M03","M04","M05","M06","M07","M08","M09","M10","M11","M12","M13","M14","M15","M16","M17","M18","M19","M20","M21","M22","M23","M24","M25","M26","M27","M28","M29","M30","M31","M32"],castNames=["健太","蓮","ひなた","詩織","美咲","玲奈","愛花","真由","杏奈","結衣","香織","菜々","千尋","あかり","咲","瑠璃","希","真希","文香","花梨","潤","萌","セナ","緑","絵美里","莉子","環","夏美","すみれ","洋子","夏帆","葵","ユナ","花音","悠斗","翔太","大輔","和也","涼","直樹","誠","陸","俊介","晴人","理央","岳","伊織","修平","圭介","光","宗一郎","優作","隼人","博","新","冬真","達也","薫","智也","航平","朝陽","英司","ミンジュン","慧"];
-const pools={m:[],f:[]};castIds.forEach((id,i)=>pools[id[0].toLowerCase()].push(i));
-function castBook(){
- const group=(label,list)=>'<details><summary>'+label+'</summary>'+list.map(cast=>'<h4>'+castNames[cast]+'</h4><div class="castdemo">'+face({cast},'neutral','before')+face({cast},'happy','studio')+'</div>').join('')+'</details>';
- return '<details class="castbook"><summary>主人公64人の撮影前後を見る</summary><p>左が運命ガチャ、右が相談所での写真です。</p>'+group('韓国アイドル風の4人',[22,32,52,62])+['f','m'].map(g=>seq(4).map(i=>group((g==='f'?'女性':'男性')+'　'+(8*i+1)+'〜'+(8*i+8),pools[g].slice(i*8,i*8+8))).join('')).join('')+'</details>'
-}
+const castIds=castData.map(row=>row[0]);
+const castNames=castData.map(row=>row[1]);
+const castRanks=castData.map(row=>RANK.indexOf(row[2]));
+const pools={m:[],f:[]},tierPools={m:RANK.map(()=>[]),f:RANK.map(()=>[])};
+castIds.forEach((id,i)=>{
+ const g=id[0].toLowerCase();
+ pools[g].push(i);
+ tierPools[g][castRanks[i]].push(i)
+});
+// Keep the original tier odds and random stream for salary, skills, and fixed routes.
+const drawSlots=[0,0,1,1,2,2,2,3,3,3,4,4,4,5,5,6,6];
 function initGame(seed,g,challenge=false){
- let rng=prng(seed),birth=challenge?0:pick(rng,[0,0,1,1,2,2,2,3,3,3,4,4,4,5,5,6,6]);
- const player={g,name:pick(rng,names[g]),face:int(rng,1,990000),age:int(rng,25,42),job:pick(rng,jobs),
+ const rng=prng(seed),pool=tierPools[g][challenge?0:pick(rng,drawSlots)];
+ const cast=pick(rng,pool),birth=castRanks[cast],photo=birth;
+ const player={g,cast,name:castNames[cast],face:int(rng,1,990000),age:int(rng,25,42),job:pick(rng,jobs),
  height:g==='f'?int(rng,149,177):int(rng,159,191),salary:10*int(rng,24,47+6*birth),skill:int(rng,0,7),quirk:int(rng,0,7)};
- rng();const photo=birth;player.cast=pools[g][player.face%32];player.name=castNames[player.cast];
+ rng(); // Former photo roll. The actual studio bonus is resolved in shoot().
  let fund=10000*Math.round(player.salary*int(rng,5,13)*.01);
  let s={v:1,seed,challenge,player,birth,photo,score:photo*TIER_STEP+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
  tierHistory:[{day:1,tier:birth,title:'運命ガチャ'}],introduced:0,
@@ -1134,6 +1369,13 @@ function initGame(seed,g,challenge=false){
  events:[],bag:{},notice:'',plan:0,ring:0,review:false};
 
  return s
+}
+function replayGame(s,opposite){
+ const g=opposite?(female(s)?'m':'f'):s.player.g;
+ const game=initGame(s.seed,g,s.challenge);
+ // A pre-catalogue save can have any portrait. Preserve its exact same-life replay.
+ if(!opposite&&s.birth===game.birth)game.player={...s.player};
+ return game
 }
 function shoot(s){
  if(s.phase!=='drawn')return;
@@ -1169,8 +1411,10 @@ function board(s){
  s.introduced=offset+qty;
  for(let i=0;i<qty;i++){
    let id=(s.wave-1)*10+i,seed=int(rng,121,15678920);
-   let pref=int(rng,0,styles.length-1),fit=int(rng,0,3),rank=int(rng,0,6);
-   const cast=deck[(offset+i)%deck.length];const c={id,seed,cast,name:castNames[cast],face:int(rng,1,999999),g,age:int(rng,25,42),salary:10*int(rng,27,80+5*rank),height:g==='f'?int(rng,150,176):int(rng,160,189),
+   const pref=int(rng,0,styles.length-1),fit=int(rng,0,3);
+   rng(); // Former independent rank roll. Keep subsequent partner attributes reproducible.
+   const cast=deck[(offset+i)%deck.length],rank=castRanks[cast];
+   const c={id,seed,cast,name:castNames[cast],face:int(rng,1,999999),g,age:int(rng,25,42),salary:10*int(rng,27,80+5*rank),height:g==='f'?int(rng,150,176):int(rng,160,189),
     job:pick(rng,jobs),hobby:hobbies[i],rank,style:pref,trait:int(rng,0,ntraits.length-1),favorite:int(rng,0,3),wish:int(rng,0,4),
     ...dealMemories(rng,seed),inbound:i<n,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
     intro:pick(rng,['お茶を飲むのも忘れて、趣味の話で盛り上がりました。','帰り際、緊張がほどけてやっと笑顔が見えました。','お互いの仕事の話をしているうちに、あっという間に一時間。','言葉の間が心地よく、飾らずに過ごせました。','休日の話から、意外な共通点が見つかりました。','たまに会話が止まっても、丁寧に言葉を選んでくれました。']),
@@ -1334,14 +1578,14 @@ function answer(s,a){
  }else if(hit){
    h=[3,5,6][a];b=[6,5,3][a];g=-7;
    result=d.combo>1?d.combo+'連続で心をつかんだ！':'心をつかんだ！';
-   reply=responses[a][t.num%5];why=['今は、気持ちを受け止める言葉が響いた。','具体的な提案で、次の一歩が見えた。','好意を素直に伝えたことで、距離が縮まった。'][a];
+   reply=responses[a][t.num%responses[a].length];why=['今は、気持ちを受け止める言葉が響いた。','具体的な提案で、次の一歩が見えた。','好意を素直に伝えたことで、距離が縮まった。'][a];
    if(p.skill===a){h+=a===1?1:a===2?2:0;b+=a===0?2:a===1?1:0;boons.push(skills[a][0])}
    if(a===styles[c.style][1]){g-=2;boons.push(styles[c.style][0])}
  }else if(poor){
-   h=-5;b=-4;g=11;result='すれ違い';reply=missed[t.aim][t.num%3];
+   h=-5;b=-4;g=11;result='すれ違い';reply=missed[t.aim][t.num%missed[t.aim].length];
    why=['相手は気持ちを聞いてほしかった。','相手は具体的な一歩を求めていた。','相手は、こちらの好意を確かめたかった。'][t.aim];
  }else{
-   h=1;b=1;g=2;result='少し距離が縮んだ';reply=lukewarm[t.num%4];
+   h=1;b=1;g=2;result='少し距離が縮んだ';reply=lukewarm[t.num%lukewarm.length];
    why=['もう少し共感を示せば、さらに心を開いてくれそう。','具体的な提案があれば、もっと話が弾みそう。','好意を言葉にできれば、もう一歩近づけそう。'][t.aim]
  }
  if(crit){h+=hit?3:-3;b+=hit?3:-3;g+=hit?-2:5;effect*=2;boons.push('勝負どころ')}
@@ -1462,6 +1706,79 @@ function face(p,mood="happy",style="after"){
  return '<span class="bust art-'+sheet+' '+mood+' '+style+'" aria-hidden="true" style="background-position:'+x+'% '+y+'%"></span>'
 }
 
+// Faces are drawn from the visible stage direction. The memory prompt never
+// reveals a preference. Rendering a hint or reloading consumes no random rolls.
+const cueFaces=[
+ 'quiet quiet sigh quiet unsure sigh unsure relief quiet unsure quiet unsure sigh quiet sigh unsure quiet unsure',
+ 'curious eager tilt curious eager eager tilt curious tilt curious tilt eager tilt eager curious tilt curious eager',
+ 'blush tender blush tender tender fond blush fond fond tender blush tender blush blush fond tender fond blush'
+];
+const faceForCue=new Map(cueFaces.flatMap((line,i)=>line.split(' ').map((name,j)=>[cue[i][j],name])));
+const expressions={
+ quiet: ['言葉を探す','side','dot','dots','tilt'],
+ sigh: ['そっと息をつく','closed','dot','breath','bow'],
+ unsure: ['心細そうな顔','worried','soft','drop','tilt'],
+ curious: ['興味津々','open','dot','spark','tilt'],
+ tilt: ['首をかしげる','side','dot','question','tilt'],
+ eager: ['前のめり','open','grin','lines','nod'],
+ blush: ['照れ笑い','side','soft','heart','bow'],
+ tender: ['じっと見つめる','shine','soft','heart','tilt'],
+ fond: ['はにかむ','smile','soft','heart','nod'],
+ recall: ['思い出す','side','flat','dots','tilt'],
+ relief: ['ほっとした笑顔','closed','soft','breath','nod','肩の力が抜けて、ほっと笑った。'],
+ beam: ['満面の笑み','smile','grin','spark','hop','ぱっと顔を上げ、笑顔で大きくうなずいた。'],
+ flutter: ['ときめき','shine','grin','heart','hop','頬を染め、うれしそうに目を輝かせた。'],
+ delighted: ['大喜び','love','grin','spark','hop','思わず身を乗り出し、二人で笑い合った。'],
+ promise: ['安心した笑顔','smile','grin','heart','nod','目を細めて、何度もうれしそうにうなずいた。'],
+ pause: ['少し戸惑う','side','flat','drop','tilt','少し間を置いてから、小さくうなずいた。'],
+ shySmile: ['控えめな笑顔','open','soft','dots','nod','こちらの顔をのぞき込み、控えめに笑った。'],
+ downcast: ['しょんぼり','closed','frown','drop','bow','視線が下に落ちて、声が少し小さくなった。'],
+ puzzled: ['戸惑った顔','worried','flat','dots','bow','眉尻が下がり、言葉を探すように目が泳いだ。']
+};
+function expressionFor(t,feedback,combo){
+ const memory=t.kind==='memory';
+ if(!feedback)return memory?'recall':faceForCue.get(t.cue)||'quiet';
+ if(feedback.hit)return memory?'promise':combo>=3?'delighted':['relief','beam','flutter'][t.aim];
+ if(feedback.poor)return t.num%2?'downcast':'puzzled';
+ return t.num%2?'pause':'shySmile'
+}
+const eyes={
+ open:'<ellipse ry="5" rx="3.6" fill="currentColor"/>',
+ side:'<ellipse cx="-2" ry="4.5" rx="3" fill="currentColor"/>',
+ closed:'<path d="M-5 0Q0 5 5 0"/>',
+ smile:'<path d="M-5 1Q0-7 5 1"/>',
+ worried:'<path d="M-6-6Q0-6 3-10"/><ellipse ry="4" rx="3" fill="currentColor"/>',
+ shine:'<ellipse ry="6.5" rx="5" fill="currentColor"/><circle cx="-1" cy="-2" r="2.5" fill="white" stroke="none"/>',
+ love:'<path fill="#ef4877" stroke="#be235f" stroke-width="1.7" d="M0 6C-15-4-4-11 0-5C5-11 14-4 0 6Z"/>'
+};
+const mouths={
+ dot:'<ellipse cx="33" cy="35" rx="2.4" ry="2.8" fill="#ef8290"/>',
+ soft:'<path d="M27 34Q33 40 39 34"/>',
+ flat:'<path d="M29 35h8"/>',
+ frown:'<path d="M28 37Q33 32 38 37"/>',
+ grin:'<path d="M25 33Q33 35 41 33C40 45 26 45 25 33Z" fill="#ff8395"/>'
+};
+const accents={
+ dots:'<path d="M40 7h19" stroke="#fffaf0" stroke-width="10"/><path d="M41 7h.1M49 7h.1M57 7h.1" stroke-width="5"/>',
+ heart:'<path d="M51 20C23 5 46-5 50 6C57-4 73 8 51 20Z" fill="#ff608a" stroke="#af2757"/>',
+ spark:'<path d="M51 0Q52 9 62 10Q52 11 51 21Q50 11 40 10Q50 9 51 0Z" fill="#ffcf42" stroke="#ae611a"/>',
+ question:'<circle cx="52" cy="10" r="11" fill="#fff4c2" stroke="none"/><path d="M46 7C46-1 60 0 58 7Q57 10 52 11V13M52 19v.1" stroke-width="4"/>',
+ drop:'<path d="M53 1Q42 16 53 18Q65 16 53 1Z" fill="#82ddff" stroke="#3463a0"/>',
+ lines:'<path d="M45 10L47 1M51 13L59 5M55 19L62 17" stroke="#ed8433" stroke-width="4"/>',
+ breath:'<path d="M47 9h11q6-1 2-6M50 15h5q6 1 2 5" stroke="#6387b3"/>'
+};
+function expressionBubble(name){
+ const [label,eye,mouth,accent,motion]=expressions[name];
+ const tint=accent==='heart'||eye==='love'?'#fff0f4':accent==='drop'||mouth==='frown'?'#eef6ff':'#fffaf0';
+ return `<svg class="emote emote-${motion}" viewBox="0 -2 66 64" role="img" aria-label="${label}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <title>${label}</title>
+  <path fill="${tint}" d="M12 43C-5 22 13 4 32 4C66 4 70 50 33 51L25 50Q20 56 6 57Q13 50 12 43Z"/>
+  <g stroke="none" fill="${accent==='heart'?'#ff919e':'#ffb7ab'}"><ellipse cx="17" cy="33" rx="6" ry="3.6"/><ellipse cx="49" cy="33" rx="6" ry="3.6"/></g>
+  <g class="emote-eyes"><g transform="translate(22 25)">${eyes[eye]}</g><g transform="translate(44 25) scale(${eye==='worried'?-1:1} 1)">${eyes[eye]}</g></g>
+  ${mouths[mouth]}<g class="emote-accent">${accents[accent]}</g>
+ </svg>`
+}
+
 // Cosmetic effects never consume a game roll. Times are in milliseconds.
 const reveals=[
  {open:1040, glyph:'✧', count:9,  notes:[392,523], message:'Fからの大逆転、ここからが勝負！'},
@@ -1522,11 +1839,15 @@ function finishDraw(skipped){
  }
  document.querySelector('[data-a="welcome"]').focus({preventScroll:true})
 }
+function openingNote(game){
+ const cast=game.player.cast;
+ return castRanks[cast]===game.birth?castData[cast][3]:'旧版で引いたときの初期ランクを引き継いでいます。'
+}
 function drawn(){
  const p=s.player, level=s.birth, rankName=RANK[level];
  return `<section class="fortune rarity-${level}" aria-label="ガチャ結果">
   <div class="fate-bg" aria-hidden="true"></div>
-  <div class="fate-label">02　／　運命ガチャの結果</div>
+  <div class="fate-label">02　／　写真の初期ランク</div>
   <div class="fate-frame">
    ${stardust(level)}
    <div class="fate-portrait">
@@ -1537,6 +1858,7 @@ function drawn(){
   </div>
   <div class="fate-panel">
    <h1>${esc(p.name)}<small>さん</small></h1>
+   <div class="shot-note">${openingNote(s)}</div>
    <p>${reveals[level].message}</p>
    <div class="fate-stats">${[['年齢',p.age+'歳'],['年収',p.salary+'万円'],['身長',p.height+'cm'],['職業',p.job]].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('')}</div>
    ${key('welcome','相談所へ行く '+icon('next'),'pink drawcta')}
@@ -1578,7 +1900,10 @@ function head(){
 }
 function home(){
  s=null;document.body.className="home";head();
- const play=(g,t,col)=>btn('new/'+g,face({g,cast:castIds.indexOf(g==='f'?'F21':'M21')},'happy','studio')+'<span class="star-tier" aria-label="Sランク">S</span>'+`<span class="btn hero-key ${col}">${t}で始める ${icon('next')}</span>`,'hero-bt')
+ const play=(g,t,col)=>{
+  const cast=castIds.indexOf(g==='f'?'F21':'M21'),r=RANK[castRanks[cast]];
+  return btn('new/'+g,face({g,cast},'happy','studio')+`<span class="star-tier" aria-label="${r}ランク">${r}</span><span class="btn hero-key ${col}">${t}で始める ${icon('next')}</span>`,'hero-bt')
+ }
  $('stage').innerHTML=`<section class="title-screen">
  <div class="tagline">180日間の婚活シミュレーション</div>
  <h1 class="title-wrap" aria-label="婚活リバーサル！">婚活<b>リバーサル</b><em>！</em><i class="spark sp3"></i><i class="spark sp4"></i></h1>
@@ -1711,6 +2036,7 @@ function dateIntro(){
 function talk(){
  let c=current(s),d=s.date,t=d.cards[d.step],f=d.feedback,mem=t.kind==='memory';
  let mood=f?f.hit?'joy':f.poor?'sad':'shy':feel(c);
+ const reaction=expressionFor(t,f,d.combo);
  let helpMsg=mem?'「'+visibleWish(c,d.fresh)+'」と話していましたね。':[
   '今は共感が響きそう。結論を急がずに気持ちを聞いてみて。',
   '今は具体的な提案が一番。次の行動をイメージできる言葉を。',
@@ -1718,11 +2044,11 @@ function talk(){
  return `<div class="talk-wrap">
  <div class="talk-head"><div>${dateTitle(c)} <span>／ ${venues[d.v][0]}</span></div><div class="turns"><strong class="mono">TALK　${d.step+1}/4</strong>${seq(4).map(i=>`<i class="${d.hist[i]?d.hist[i].hit?'hit':d.hist[i].poor?'miss':'even':i===d.step?'now':''}"></i>`).join('')}</div></div>
  <div class="sheet arena">
- <div class="battleaside"><div class="portraitbox">${pic(c,'arena-pic '+(f?(f.hit?'bounce':f.poor?'shake':''):''),mood)}<div class="nametag">${c.name} <small>${c.age}歳</small></div></div>
+ <div class="battleaside"><div class="portraitbox">${pic(c,'arena-pic '+(f?(f.hit?'bounce':f.poor?'shake':''):''),mood)}${expressionBubble(reaction)}<div class="nametag">${c.name} <small>${c.age}歳</small></div></div>
  <div class="grow"><div class="row dist">${btn('memo/'+c.id,styles[c.style][0]+'・'+ntraits[c.trait][0]+' ›','link')}${d.combo>1?badge(d.combo+' COMBO','sun'):''}</div>
  ${meters(c,f?f.delta:null)}</div></div>
  <div class="dialogue"><div class="row dist"><b>${c.name}さん</b>${t.kind==='critical'?badge('勝負の一言 ×2','sun'):mem?badge('記憶の一言','aqua'):''}</div>
- <p class="speech">${t.vals[0]}</p><p class="clue">${t.cue}</p></div>
+ <p class="speech">${t.vals[0]}</p><p class="clue">${f?expressions[reaction][5]:t.cue}</p></div>
  </div>
  ${f?`<section class="sheet reply ${f.hit?'yes':f.poor?'oops':''}">
  <div class="myline">あなた　「${t.vals[f.a+1]}」</div>
@@ -1868,17 +2194,28 @@ function dialog(t,body){
 function confirmBox(t,desc,yes,a){
  dialog(t,'<p>'+desc+'</p>'+action(key('close','やめる','white')+key(a,yes)))
 }
+function castBook(){
+ const entry=cast=>`<h4>${castNames[cast]}</h4><p>${castData[cast][3]}</p>
+  <div class="castdemo">${face({cast},'neutral','before')}${face({cast},'happy','studio')}</div>`;
+ return `<details class="castbook"><summary>主人公64人の初期ランクと撮影前後を見る</summary>
+ <p>左がガチャの写真、右が相談所の写真です。初期ランクは左の一枚の表情や構図、光で決まります。同じ写真なら、年齢や年収が違っても初期ランクは同じです。</p>
+ ${RANK.map((_,i)=>{
+    const list=tierPools.f[i].concat(tierPools.m[i]);
+    return `<details><summary>${rank(i)}　${rankDescriptions[i]}（${list.length}人）</summary>${list.map(entry).join('')}</details>`
+ }).reverse().join('')}</details>`
+}
 function showHelp(){
+ const sample=(g,seed)=>key('sample/'+g+seed,(g==='f'?'女性・':'男性・')+initGame(seed,g).player.name,'compact '+(g==='f'?'pink':'cyan'));
  dialog('遊び方',`<div class="help">
  <h3>180日以内に、二人で婚約しよう</h3>${guide('担当プランナーのこはるです。お見合いの日程を調整したり、デート中に「仲人に相談」でお返事のヒントをお伝えしたりします。')}<p>性別を選び、運命ガチャで主人公を決定。演出はスキップできます。相談所で身だしなみを整えて撮影すると、S未満なら通常10％、写真映えの特性があれば20％の確率で1ティア上がります。Fは最低、Sは最高。入会後の会話で何度でも変わります。</p>
  ${!s?`<details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>主人公と出会いを固定した再現用のガチャです。結果は会話と行動次第。通常プレイと同じルールです。</p>
 <div class="scenario"><b>最低条件からの逆転</b><p>初期 F → 撮影後 F　／　年収240万円・資金12万円</p>
-<div class="row">${key('sample/f7349','女性・愛花','compact pink')}${key('sample/m7349','男性・大輔','compact cyan')}</div></div>
+<div class="row">${sample('f',7349)}${sample('m',7349)}</div></div>
 <div class="scenario"><b>最高ティアを守れる？</b><p>初期 S → 撮影後 S　／　すれ違いが続くと転落も</p>
-<div class="row">${key('sample/f4','女性・夏帆','compact pink')}${key('sample/m4','男性・朝陽','compact cyan')}</div></div></details>`:''}
+<div class="row">${sample('f',4)}${sample('m',4)}</div></div></details>`:''}
  ${castBook()}<h3>01　お見合いと返事</h3><p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込み。結果を見て希望する人を選び、双方の気持ちが一致したら仮交際へ。</p>
  <h3>02　しぐさから気持ちを読む</h3>
- <p>デートは10日で4手。話題が同じでも、相手が求める返事は変わります。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
+ <p>デートは10日で4手。話題が同じでも、相手が求める返事は変わります。相手の横の吹き出しと、セリフの下のしぐさがヒント。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
  <p>2回目以降のデートでは前半に「勝負の一言」があり、ティアの基本点が2倍になります。「記憶の一言」は本音を聞いた日の後半に出ます。</p>
  <p>迷ったら「仲人に相談」で正解のヒント。「相手メモ」で聞いた本音を確認。警戒が78以上のままデートが終わると交際終了。40日間会えない相手ともお別れです。</p>
  <h3>03　一人を選び、二人の未来へ</h3>
@@ -1920,6 +2257,7 @@ function saveLinks(exportGame){
 function self(){
  let p=s.player;
  dialog('あなたのプロフィール',`<div class="introprofile">${pic(p,'large')}<div>${brief(p)}<div class="row">初期 ${rank(s.birth)} → 現在 ${rank(tier(s))}</div></div></div>
+ <p><b>ガチャの写真</b>　${openingNote(s)}</p>
  ${traits(p)}
  <div class="wish">${tier(s)===MAX_TIER?'最高のSティアです。':'次のティアまであと'+pointsToNext(s)+'ポイント。'}<br>初期資金 ${cash(s.fund)}　累計支出 ${cash(s.spent)}</div>
  <p>毎月の活動費 ${cash(Math.round(p.salary/20)*1000)}　月会費 ¥10,000</p>
@@ -2001,7 +2339,7 @@ function route(raw){
   case 'start':start(x);return;
   case 'resume':s=saved;break;
   case 'replay':case 'opposite':{
-    const game=initGame(s.seed,a==='replay'?s.player.g:female(s)?'m':'f',s.challenge);
+    const game=replayGame(s,a==='opposite');
     start(game.player.g,game.challenge);playDraw(game);return
   }
   case 'draw':

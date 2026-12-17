@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const source = ['data.js', 'engine.js']
+const source = ['data.js', 'engine.js', 'anime.js']
   .map(name => fs.readFileSync(path.join(__dirname, '..', 'src', name), 'utf8'))
   .join('\n');
 new Function('assert', '"use strict";\n' + source + '\n(' + tests.toString() + ')()')(assert);
@@ -40,6 +40,44 @@ function tests() {
     return s;
   }
 
+  // A cue drives the face. A memory question must look the same for all answers.
+  const faces = new Set();
+  const allowed = [['quiet', 'sigh', 'unsure', 'relief'], ['curious', 'eager', 'tilt'], ['blush', 'tender', 'fond']];
+  assert.deepEqual(cue.map(group => group.length), [18, 18, 18]);
+  assert.equal(faceForCue.size, intent.size);
+  for (const [text, aim] of intent) {
+    const card = {kind: 'casual', cue: text, aim};
+    const name = expressionFor(card, null, 0);
+    assert.equal(name, faceForCue.get(text), text);
+    assert.ok(allowed[aim].includes(name), text);
+    faces.add(name);
+  }
+
+  // Exercise all 120 random indices for each intent and each outcome.
+  const lines = new Set();
+  for (const aim of seq(3)) {
+    for (const [offset, pool] of [responses[aim], missed[aim], lukewarm].entries()) {
+      const counts = new Map(pool.map(line => [line, 0]));
+      for (const num of seq(120)) {
+        const state = setup(57, 'f');
+        beginDate(state, active(state)[0].id, 0);
+        state.phase = 'talk';
+        const d = state.date, card = d.cards[0];
+        Object.assign(card, {aim, bad: (aim + 1) % 3, num, cue: cue[aim][num % cue[aim].length]});
+        answer(state, (aim + offset) % 3);
+        const line = d.feedback.reply;
+        assert.ok(line && counts.has(line), line);
+        counts.set(line, counts.get(line) + 1);
+        lines.add(line);
+        const name = expressionFor(card, d.feedback, d.combo);
+        assert.ok(expressions[name][5], name);
+        faces.add(name);
+      }
+      for (const [line, n] of counts) assert.equal(n, 120 / pool.length, line);
+    }
+  }
+  assert.equal(lines.size, 70);
+
   const topicOrders = new Set();
   const positions = [0, 0, 0], turnPositions = seq(4).map(() => [0, 0, 0]);
   const afterButton = seq(3).map(() => [0, 0, 0]);
@@ -72,6 +110,8 @@ function tests() {
         s.phase = 'talk';
         let sequence = '';
         for (const t of cards) {
+          if (t.kind === 'memory') assert.equal(expressionFor(t, null, s.date.combo), 'recall');
+          faces.add(expressionFor(t, null, s.date.combo));
           const turn = s.date.step;
           const [question, ...answers] = t.vals;
           const choices = t.order.map(i => answers[i]);
@@ -86,6 +126,10 @@ function tests() {
           sequence += button;
           answer(s, t.order[button]);
           assert.equal(s.date.feedback.hit, true, question);
+          const name = expressionFor(t, s.date.feedback, s.date.combo);
+          if (t.kind === 'memory') assert.equal(name, 'promise');
+          else if (s.date.combo >= 3) assert.equal(name, 'delighted');
+          faces.add(name);
           proceed(s);
         }
         sequences.add(sequence);
@@ -100,6 +144,16 @@ function tests() {
       topicOrders.add(c.clues.join(''));
     }
   }
+  assert.equal(faces.size, 19);
+  assert.deepEqual(faces, new Set(Object.keys(expressions)));
+  const designs = new Set();
+  for (const name of faces) {
+    const svg = expressionBubble(name);
+    assert.ok(svg.includes('aria-label="' + expressions[name][0] + '"'), name);
+    assert.ok(!svg.includes('undefined'), name);
+    designs.add(svg.slice(svg.indexOf('</title>'))); // Ignore labels when comparing artwork.
+  }
+  assert.equal(designs.size, faces.size);
   assert.equal(topicOrders.size, 2 * 24);
   assert.equal(tensionTurns.size, 4);
   assert.equal(sequences.size, 3 ** 4);
@@ -126,6 +180,7 @@ function tests() {
     assert.equal(state.date.fresh, 1);
   }
   assert.deepEqual(restored.date, s.date);
+  console.log('OK — しぐさ54種、表情19種、通常の返答70種（1,080通り）');
   console.log('OK — 男女各1,000件、34,000デート、136,000問。正解位置 1/2/3 = ' + positions.join('/'));
   console.log('直前の正解位置ごとに次の位置を集計', afterButton);
 }

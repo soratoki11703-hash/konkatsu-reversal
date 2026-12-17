@@ -19,11 +19,29 @@ function tests() {
     return s;
   }
 
+  // Version 1 saves store the portrait's array index, not its art ID.
+  const ids = g => Array.from({length: 32}, (_, i) => g + String(i + 1).padStart(2, '0'));
+  const men = ids('M');
+  assert.deepEqual(castIds, [...men.slice(0, 2), ...ids('F'), ...men.slice(2)]);
+  assert.equal(new Set(castNames).size, 64);
+  for (const [id, name, rank, caption] of castData) {
+    assert.ok(name && RANK.includes(rank) && caption.trim(), id);
+  }
+
   // Fixed seeds keep this distribution check reproducible. S cannot be promoted.
   const draws = 50000, weights = [2, 2, 3, 3, 3, 2, 2];
+  const originalSlots = weights.flatMap((weight, i) => Array(weight).fill(i));
+  const seenCards = new Set();
   const counts = weights.map(() => 0), eligible = [0, 0], promoted = [0, 0];
   for (let seed = 0; seed < draws; seed++) {
-    const s = enroll(seed, seed % 2 ? 'm' : 'f');
+    const g = seed % 2 ? 'm' : 'f';
+    const s = enroll(seed, g);
+    const [id, name, rank] = castData[s.player.cast];
+    assert.equal(id[0].toLowerCase(), g);
+    assert.equal(s.player.name, name);
+    assert.equal(RANK[s.birth], rank, id);
+    assert.equal(s.birth, pick(prng(seed), originalSlots), '抽選順が変化 seed ' + seed);
+    seenCards.add(id);
     counts[s.birth]++;
     assert.ok(s.photo === s.birth || s.photo === s.birth + 1);
     if (s.birth === MAX_TIER) continue;
@@ -33,7 +51,34 @@ function tests() {
   }
   weights.forEach((weight, i) => assert.ok(Math.abs(counts[i] / draws - weight / 17) < .01, RANK[i]));
   [0.1, 0.2].forEach((rate, i) => assert.ok(Math.abs(promoted[i] / eligible[i] - rate) < .02, '撮影 ' + rate));
-  assert.equal(initGame(4, 'f', true).birth, 0);
+  assert.equal(seenCards.size, 64);
+  for (const g of ['f', 'm']) {
+    const cards = castData.filter(([id]) => id[0].toLowerCase() === g);
+    assert.deepEqual(RANK.map(r => cards.filter(row => row[2] === r).length), [4, 4, 5, 6, 5, 4, 4]);
+    const lowest = new Set();
+    for (let seed = 0; seed < 500; seed++) {
+      const s = initGame(seed, g, true);
+      assert.equal(s.birth, 0);
+      lowest.add(castIds[s.player.cast]);
+    }
+    assert.deepEqual(lowest, new Set(cards.filter(row => row[2] === 'F').map(row => row[0])));
+
+    // Before card ranks, seed 1088 assigned F to either of the two S title cards.
+    const [cast, name] = g === 'f' ? [22, 'セナ'] : [52, '隼人'];
+    assert.equal(castNames[cast], name);
+    assert.equal(RANK[castRanks[cast]], 'S');
+    const old = enroll(1088, g);
+    assert.equal(old.birth, 0);
+    assert.notEqual(old.player.cast, cast);
+    Object.assign(old.player, {cast, name});
+    adjust(old, 18, '会話');
+    const replay = replayGame(old, false);
+    assert.deepEqual(replay.player, old.player);
+    assert.notEqual(replay.player, old.player);
+    assert.equal(tier(replay), 0);
+    assert.equal(replay.phase, 'drawn');
+    assert.deepEqual(replayGame(old, true), initGame(1088, g === 'f' ? 'm' : 'f'));
+  }
 
   // A second click must not shoot again. Preserve a peak lost within one date.
   const history = enroll(7349, 'f');
@@ -128,6 +173,7 @@ function tests() {
         assert.equal(new Set(faces).size, faces.length);
         for (const p of s.people) {
           assert.equal(p.name, castNames[p.cast]);
+          assert.equal(RANK[p.rank], castData[p.cast][2], p.name);
           assert.ok(face(p).includes('studio-' + castIds[p.cast]));
         }
       }
@@ -148,5 +194,5 @@ function tests() {
     assert.equal(low, 500);
     assert.equal(high, 500);
   }
-  console.log('OK — ガチャと撮影50,000件、日数とティア推移、固定ルート、逆転・転落計2,000件、紹介600一覧');
+  console.log('OK — 64人の初期ランク、旧セーブの再挑戦、下克上1,000件、ガチャと撮影50,000件、日数とティア推移、固定ルート、逆転・転落計2,000件、紹介600一覧');
 }

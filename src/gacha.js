@@ -58,11 +58,15 @@ function finishDraw(skipped){
  }
  document.querySelector('[data-a="welcome"]').focus({preventScroll:true})
 }
+function openingNote(game){
+ const cast=game.player.cast;
+ return castRanks[cast]===game.birth?castData[cast][3]:'旧版で引いたときの初期ランクを引き継いでいます。'
+}
 function drawn(){
  const p=s.player, level=s.birth, rankName=RANK[level];
  return `<section class="fortune rarity-${level}" aria-label="ガチャ結果">
   <div class="fate-bg" aria-hidden="true"></div>
-  <div class="fate-label">02　／　運命ガチャの結果</div>
+  <div class="fate-label">02　／　写真の初期ランク</div>
   <div class="fate-frame">
    ${stardust(level)}
    <div class="fate-portrait">
@@ -73,6 +77,7 @@ function drawn(){
   </div>
   <div class="fate-panel">
    <h1>${esc(p.name)}<small>さん</small></h1>
+   <div class="shot-note">${openingNote(s)}</div>
    <p>${reveals[level].message}</p>
    <div class="fate-stats">${[['年齢',p.age+'歳'],['年収',p.salary+'万円'],['身長',p.height+'cm'],['職業',p.job]].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('')}</div>
    ${key('welcome','相談所へ行く '+icon('next'),'pink drawcta')}

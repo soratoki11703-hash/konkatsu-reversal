@@ -12,7 +12,10 @@ function head(){
 }
 function home(){
  s=null;document.body.className="home";head();
- const play=(g,t,col)=>btn('new/'+g,face({g,cast:castIds.indexOf(g==='f'?'F21':'M21')},'happy','studio')+'<span class="star-tier" aria-label="Sランク">S</span>'+`<span class="btn hero-key ${col}">${t}で始める ${icon('next')}</span>`,'hero-bt')
+ const play=(g,t,col)=>{
+  const cast=castIds.indexOf(g==='f'?'F21':'M21'),r=RANK[castRanks[cast]];
+  return btn('new/'+g,face({g,cast},'happy','studio')+`<span class="star-tier" aria-label="${r}ランク">${r}</span><span class="btn hero-key ${col}">${t}で始める ${icon('next')}</span>`,'hero-bt')
+ }
  $('stage').innerHTML=`<section class="title-screen">
  <div class="tagline">180日間の婚活シミュレーション</div>
  <h1 class="title-wrap" aria-label="婚活リバーサル！">婚活<b>リバーサル</b><em>！</em><i class="spark sp3"></i><i class="spark sp4"></i></h1>
@@ -145,6 +148,7 @@ function dateIntro(){
 function talk(){
  let c=current(s),d=s.date,t=d.cards[d.step],f=d.feedback,mem=t.kind==='memory';
  let mood=f?f.hit?'joy':f.poor?'sad':'shy':feel(c);
+ const reaction=expressionFor(t,f,d.combo);
  let helpMsg=mem?'「'+visibleWish(c,d.fresh)+'」と話していましたね。':[
   '今は共感が響きそう。結論を急がずに気持ちを聞いてみて。',
   '今は具体的な提案が一番。次の行動をイメージできる言葉を。',
@@ -152,11 +156,11 @@ function talk(){
  return `<div class="talk-wrap">
  <div class="talk-head"><div>${dateTitle(c)} <span>／ ${venues[d.v][0]}</span></div><div class="turns"><strong class="mono">TALK　${d.step+1}/4</strong>${seq(4).map(i=>`<i class="${d.hist[i]?d.hist[i].hit?'hit':d.hist[i].poor?'miss':'even':i===d.step?'now':''}"></i>`).join('')}</div></div>
  <div class="sheet arena">
- <div class="battleaside"><div class="portraitbox">${pic(c,'arena-pic '+(f?(f.hit?'bounce':f.poor?'shake':''):''),mood)}<div class="nametag">${c.name} <small>${c.age}歳</small></div></div>
+ <div class="battleaside"><div class="portraitbox">${pic(c,'arena-pic '+(f?(f.hit?'bounce':f.poor?'shake':''):''),mood)}${expressionBubble(reaction)}<div class="nametag">${c.name} <small>${c.age}歳</small></div></div>
  <div class="grow"><div class="row dist">${btn('memo/'+c.id,styles[c.style][0]+'・'+ntraits[c.trait][0]+' ›','link')}${d.combo>1?badge(d.combo+' COMBO','sun'):''}</div>
  ${meters(c,f?f.delta:null)}</div></div>
  <div class="dialogue"><div class="row dist"><b>${c.name}さん</b>${t.kind==='critical'?badge('勝負の一言 ×2','sun'):mem?badge('記憶の一言','aqua'):''}</div>
- <p class="speech">${t.vals[0]}</p><p class="clue">${t.cue}</p></div>
+ <p class="speech">${t.vals[0]}</p><p class="clue">${f?expressions[reaction][5]:t.cue}</p></div>
  </div>
  ${f?`<section class="sheet reply ${f.hit?'yes':f.poor?'oops':''}">
  <div class="myline">あなた　「${t.vals[f.a+1]}」</div>
@@ -302,17 +306,28 @@ function dialog(t,body){
 function confirmBox(t,desc,yes,a){
  dialog(t,'<p>'+desc+'</p>'+action(key('close','やめる','white')+key(a,yes)))
 }
+function castBook(){
+ const entry=cast=>`<h4>${castNames[cast]}</h4><p>${castData[cast][3]}</p>
+  <div class="castdemo">${face({cast},'neutral','before')}${face({cast},'happy','studio')}</div>`;
+ return `<details class="castbook"><summary>主人公64人の初期ランクと撮影前後を見る</summary>
+ <p>左がガチャの写真、右が相談所の写真です。初期ランクは左の一枚の表情や構図、光で決まります。同じ写真なら、年齢や年収が違っても初期ランクは同じです。</p>
+ ${RANK.map((_,i)=>{
+    const list=tierPools.f[i].concat(tierPools.m[i]);
+    return `<details><summary>${rank(i)}　${rankDescriptions[i]}（${list.length}人）</summary>${list.map(entry).join('')}</details>`
+ }).reverse().join('')}</details>`
+}
 function showHelp(){
+ const sample=(g,seed)=>key('sample/'+g+seed,(g==='f'?'女性・':'男性・')+initGame(seed,g).player.name,'compact '+(g==='f'?'pink':'cyan'));
  dialog('遊び方',`<div class="help">
  <h3>180日以内に、二人で婚約しよう</h3>${guide('担当プランナーのこはるです。お見合いの日程を調整したり、デート中に「仲人に相談」でお返事のヒントをお伝えしたりします。')}<p>性別を選び、運命ガチャで主人公を決定。演出はスキップできます。相談所で身だしなみを整えて撮影すると、S未満なら通常10％、写真映えの特性があれば20％の確率で1ティア上がります。Fは最低、Sは最高。入会後の会話で何度でも変わります。</p>
  ${!s?`<details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>主人公と出会いを固定した再現用のガチャです。結果は会話と行動次第。通常プレイと同じルールです。</p>
 <div class="scenario"><b>最低条件からの逆転</b><p>初期 F → 撮影後 F　／　年収240万円・資金12万円</p>
-<div class="row">${key('sample/f7349','女性・愛花','compact pink')}${key('sample/m7349','男性・大輔','compact cyan')}</div></div>
+<div class="row">${sample('f',7349)}${sample('m',7349)}</div></div>
 <div class="scenario"><b>最高ティアを守れる？</b><p>初期 S → 撮影後 S　／　すれ違いが続くと転落も</p>
-<div class="row">${key('sample/f4','女性・夏帆','compact pink')}${key('sample/m4','男性・朝陽','compact cyan')}</div></div></details>`:''}
+<div class="row">${sample('f',4)}${sample('m',4)}</div></div></details>`:''}
  ${castBook()}<h3>01　お見合いと返事</h3><p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込み。結果を見て希望する人を選び、双方の気持ちが一致したら仮交際へ。</p>
  <h3>02　しぐさから気持ちを読む</h3>
- <p>デートは10日で4手。話題が同じでも、相手が求める返事は変わります。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
+ <p>デートは10日で4手。話題が同じでも、相手が求める返事は変わります。相手の横の吹き出しと、セリフの下のしぐさがヒント。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
  <p>2回目以降のデートでは前半に「勝負の一言」があり、ティアの基本点が2倍になります。「記憶の一言」は本音を聞いた日の後半に出ます。</p>
  <p>迷ったら「仲人に相談」で正解のヒント。「相手メモ」で聞いた本音を確認。警戒が78以上のままデートが終わると交際終了。40日間会えない相手ともお別れです。</p>
  <h3>03　一人を選び、二人の未来へ</h3>
@@ -354,6 +369,7 @@ function saveLinks(exportGame){
 function self(){
  let p=s.player;
  dialog('あなたのプロフィール',`<div class="introprofile">${pic(p,'large')}<div>${brief(p)}<div class="row">初期 ${rank(s.birth)} → 現在 ${rank(tier(s))}</div></div></div>
+ <p><b>ガチャの写真</b>　${openingNote(s)}</p>
  ${traits(p)}
  <div class="wish">${tier(s)===MAX_TIER?'最高のSティアです。':'次のティアまであと'+pointsToNext(s)+'ポイント。'}<br>初期資金 ${cash(s.fund)}　累計支出 ${cash(s.spent)}</div>
  <p>毎月の活動費 ${cash(Math.round(p.salary/20)*1000)}　月会費 ¥10,000</p>
@@ -435,7 +451,7 @@ function route(raw){
   case 'start':start(x);return;
   case 'resume':s=saved;break;
   case 'replay':case 'opposite':{
-    const game=initGame(s.seed,a==='replay'?s.player.g:female(s)?'m':'f',s.challenge);
+    const game=replayGame(s,a==='opposite');
     start(game.player.g,game.challenge);playDraw(game);return
   }
   case 'draw':

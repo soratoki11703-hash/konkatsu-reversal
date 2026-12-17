@@ -681,9 +681,30 @@ body.home #scrim{display:block;background:linear-gradient(#49244329,transparent 
 .cast-slot .candidate .pic:has(.person64){background:#ffeddd}
 .arena-pic .person64.sad{filter:saturate(.6) brightness(.93)}
 .arena-pic .person64.joy,.arena-pic .person64.warm{filter:saturate(1.19) brightness(1.04)}
-.arena-pic .person64:is(.warm,.joy,.shy,.sad):after{content:"♥";display:block;margin:5% auto 0 10%;font-size:clamp(16px,3vw,30px);color:#ed407c;text-shadow:0 1px 4px white}
-.arena-pic .person64.sad:after{content:"…";color:#594c89}
-.arena-pic .person64.shy:after{content:"✦";color:#ec9316}
+.emote{
+ position:absolute;top:-2%;right:-6%;width:clamp(31px,33%,56px);
+ color:#442f54;filter:drop-shadow(0 2px 1px #321e4e3d);pointer-events:none;
+ transform-origin:14% 87%;animation:emote-pop .28s cubic-bezier(.2,.8,.43,1.28) both
+}
+.emote-tilt{transform:rotate(7deg)}
+@media(max-width:650px){
+ .emote{right:0;width:clamp(31px,31%,52px)}
+}
+@media(max-width:390px) and (max-height:755px){
+ .emote{top:-19%;right:-5%}
+}
+.emote-nod{animation:emote-pop .26s both,emote-nod .4s .25s ease-in-out 2}
+.emote-hop{animation:emote-pop .28s both,emote-hop .4s .26s ease-out 2}
+.emote-bow{animation:emote-pop .28s both,emote-bow .48s .25s ease both}
+.emote-eyes,.emote-accent{transform-box:fill-box;transform-origin:center}
+.emote-eyes{animation:emote-blink 3.9s .6s infinite}
+.emote-accent{animation:emote-pulse .46s .25s ease-in-out 2}
+@keyframes emote-pop{from{opacity:0;scale:.42}to{opacity:1;scale:1}}
+@keyframes emote-nod{50%{transform:translateY(6%) rotate(7deg)}}
+@keyframes emote-hop{45%{transform:translateY(-10%) rotate(-5deg)}}
+@keyframes emote-bow{to{transform:translateY(9%) rotate(8deg)}}
+@keyframes emote-blink{0%,37%,42%,100%{transform:scaleY(1)}39%{transform:scaleY(.1)}}
+@keyframes emote-pulse{50%{transform:scale(1.15) rotate(6deg)}}
 .castbook summary{cursor:pointer;padding:8px 0}
 .castbook .castdemo{margin:5px auto 14px}
 .castbook h4{font-size:15px;margin:10px 0 0}

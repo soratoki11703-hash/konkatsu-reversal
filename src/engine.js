@@ -20,17 +20,23 @@ const active=s=>s.people.filter(c=>c.status==='dating'||c.status==='steady');
 const current=s=>byId(s,s.focus);
 const steady=c=>c.status==='steady';
 const visibleWish=(c,i)=>memories[i][3][c.mem[i]];
-const castIds=["M01","M02","F01","F02","F03","F04","F05","F06","F07","F08","F09","F10","F11","F12","F13","F14","F15","F16","F17","F18","F19","F20","F21","F22","F23","F24","F25","F26","F27","F28","F29","F30","F31","F32","M03","M04","M05","M06","M07","M08","M09","M10","M11","M12","M13","M14","M15","M16","M17","M18","M19","M20","M21","M22","M23","M24","M25","M26","M27","M28","M29","M30","M31","M32"],castNames=["健太","蓮","ひなた","詩織","美咲","玲奈","愛花","真由","杏奈","結衣","香織","菜々","千尋","あかり","咲","瑠璃","希","真希","文香","花梨","潤","萌","セナ","緑","絵美里","莉子","環","夏美","すみれ","洋子","夏帆","葵","ユナ","花音","悠斗","翔太","大輔","和也","涼","直樹","誠","陸","俊介","晴人","理央","岳","伊織","修平","圭介","光","宗一郎","優作","隼人","博","新","冬真","達也","薫","智也","航平","朝陽","英司","ミンジュン","慧"];
-const pools={m:[],f:[]};castIds.forEach((id,i)=>pools[id[0].toLowerCase()].push(i));
-function castBook(){
- const group=(label,list)=>'<details><summary>'+label+'</summary>'+list.map(cast=>'<h4>'+castNames[cast]+'</h4><div class="castdemo">'+face({cast},'neutral','before')+face({cast},'happy','studio')+'</div>').join('')+'</details>';
- return '<details class="castbook"><summary>主人公64人の撮影前後を見る</summary><p>左が運命ガチャ、右が相談所での写真です。</p>'+group('韓国アイドル風の4人',[22,32,52,62])+['f','m'].map(g=>seq(4).map(i=>group((g==='f'?'女性':'男性')+'　'+(8*i+1)+'〜'+(8*i+8),pools[g].slice(i*8,i*8+8))).join('')).join('')+'</details>'
-}
+const castIds=castData.map(row=>row[0]);
+const castNames=castData.map(row=>row[1]);
+const castRanks=castData.map(row=>RANK.indexOf(row[2]));
+const pools={m:[],f:[]},tierPools={m:RANK.map(()=>[]),f:RANK.map(()=>[])};
+castIds.forEach((id,i)=>{
+ const g=id[0].toLowerCase();
+ pools[g].push(i);
+ tierPools[g][castRanks[i]].push(i)
+});
+// Keep the original tier odds and random stream for salary, skills, and fixed routes.
+const drawSlots=[0,0,1,1,2,2,2,3,3,3,4,4,4,5,5,6,6];
 function initGame(seed,g,challenge=false){
- let rng=prng(seed),birth=challenge?0:pick(rng,[0,0,1,1,2,2,2,3,3,3,4,4,4,5,5,6,6]);
- const player={g,name:pick(rng,names[g]),face:int(rng,1,990000),age:int(rng,25,42),job:pick(rng,jobs),
+ const rng=prng(seed),pool=tierPools[g][challenge?0:pick(rng,drawSlots)];
+ const cast=pick(rng,pool),birth=castRanks[cast],photo=birth;
+ const player={g,cast,name:castNames[cast],face:int(rng,1,990000),age:int(rng,25,42),job:pick(rng,jobs),
  height:g==='f'?int(rng,149,177):int(rng,159,191),salary:10*int(rng,24,47+6*birth),skill:int(rng,0,7),quirk:int(rng,0,7)};
- rng();const photo=birth;player.cast=pools[g][player.face%32];player.name=castNames[player.cast];
+ rng(); // Former photo roll. The actual studio bonus is resolved in shoot().
  let fund=10000*Math.round(player.salary*int(rng,5,13)*.01);
  let s={v:1,seed,challenge,player,birth,photo,score:photo*TIER_STEP+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
  tierHistory:[{day:1,tier:birth,title:'運命ガチャ'}],introduced:0,
@@ -39,6 +45,13 @@ function initGame(seed,g,challenge=false){
  events:[],bag:{},notice:'',plan:0,ring:0,review:false};
 
  return s
+}
+function replayGame(s,opposite){
+ const g=opposite?(female(s)?'m':'f'):s.player.g;
+ const game=initGame(s.seed,g,s.challenge);
+ // A pre-catalogue save can have any portrait. Preserve its exact same-life replay.
+ if(!opposite&&s.birth===game.birth)game.player={...s.player};
+ return game
 }
 function shoot(s){
  if(s.phase!=='drawn')return;
@@ -74,8 +87,10 @@ function board(s){
  s.introduced=offset+qty;
  for(let i=0;i<qty;i++){
    let id=(s.wave-1)*10+i,seed=int(rng,121,15678920);
-   let pref=int(rng,0,styles.length-1),fit=int(rng,0,3),rank=int(rng,0,6);
-   const cast=deck[(offset+i)%deck.length];const c={id,seed,cast,name:castNames[cast],face:int(rng,1,999999),g,age:int(rng,25,42),salary:10*int(rng,27,80+5*rank),height:g==='f'?int(rng,150,176):int(rng,160,189),
+   const pref=int(rng,0,styles.length-1),fit=int(rng,0,3);
+   rng(); // Former independent rank roll. Keep subsequent partner attributes reproducible.
+   const cast=deck[(offset+i)%deck.length],rank=castRanks[cast];
+   const c={id,seed,cast,name:castNames[cast],face:int(rng,1,999999),g,age:int(rng,25,42),salary:10*int(rng,27,80+5*rank),height:g==='f'?int(rng,150,176):int(rng,160,189),
     job:pick(rng,jobs),hobby:hobbies[i],rank,style:pref,trait:int(rng,0,ntraits.length-1),favorite:int(rng,0,3),wish:int(rng,0,4),
     ...dealMemories(rng,seed),inbound:i<n,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
     intro:pick(rng,['お茶を飲むのも忘れて、趣味の話で盛り上がりました。','帰り際、緊張がほどけてやっと笑顔が見えました。','お互いの仕事の話をしているうちに、あっという間に一時間。','言葉の間が心地よく、飾らずに過ごせました。','休日の話から、意外な共通点が見つかりました。','たまに会話が止まっても、丁寧に言葉を選んでくれました。']),
@@ -239,14 +254,14 @@ function answer(s,a){
  }else if(hit){
    h=[3,5,6][a];b=[6,5,3][a];g=-7;
    result=d.combo>1?d.combo+'連続で心をつかんだ！':'心をつかんだ！';
-   reply=responses[a][t.num%5];why=['今は、気持ちを受け止める言葉が響いた。','具体的な提案で、次の一歩が見えた。','好意を素直に伝えたことで、距離が縮まった。'][a];
+   reply=responses[a][t.num%responses[a].length];why=['今は、気持ちを受け止める言葉が響いた。','具体的な提案で、次の一歩が見えた。','好意を素直に伝えたことで、距離が縮まった。'][a];
    if(p.skill===a){h+=a===1?1:a===2?2:0;b+=a===0?2:a===1?1:0;boons.push(skills[a][0])}
    if(a===styles[c.style][1]){g-=2;boons.push(styles[c.style][0])}
  }else if(poor){
-   h=-5;b=-4;g=11;result='すれ違い';reply=missed[t.aim][t.num%3];
+   h=-5;b=-4;g=11;result='すれ違い';reply=missed[t.aim][t.num%missed[t.aim].length];
    why=['相手は気持ちを聞いてほしかった。','相手は具体的な一歩を求めていた。','相手は、こちらの好意を確かめたかった。'][t.aim];
  }else{
-   h=1;b=1;g=2;result='少し距離が縮んだ';reply=lukewarm[t.num%4];
+   h=1;b=1;g=2;result='少し距離が縮んだ';reply=lukewarm[t.num%lukewarm.length];
    why=['もう少し共感を示せば、さらに心を開いてくれそう。','具体的な提案があれば、もっと話が弾みそう。','好意を言葉にできれば、もう一歩近づけそう。'][t.aim]
  }
  if(crit){h+=hit?3:-3;b+=hit?3:-3;g+=hit?-2:5;effect*=2;boons.push('勝負どころ')}
