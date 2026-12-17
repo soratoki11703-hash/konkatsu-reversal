@@ -1,0 +1,487 @@
+
+const $=id=>document.getElementById(id);
+const paths={
+ zoom:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15.4 15.4L21 21M7 10h6M10 7v6",
+ help:"M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
+ mute:"M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6",
+ sound:"M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8m3-11q7 7 0 14",
+ time:"M12 6v6l4 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
+ next:"M5 12h14m-6-6 6 6-6 6", home:"M2 11 12 3l10 8m-17-2v12h5v-7h4v7h5V9",
+ user:"M4 21v-3a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v3M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+ mail:"M2 5h20v14H2z M2 5l10 8L22 5",
+ close:"M5 5l14 14 M5 19 19 5",
+ check:"M4 12l5 5L20 6", settings:"M2 7h8m5 0h7M2 17h12m4 0h4M14 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+ yen:"M5 3l7 9 7-9M5 12h14M5 16h14m-7-4v9",
+ save:"M12 3v11m-5-5 5 5 5-5 M4 15v6h16v-6", tip:"M8 16v-2a7 7 0 1 1 8 0v2zm1 4h6",
+ up:"M5 12l7-7 7 7M12 5v15",down:"M5 12l7 7 7-7M12 19V4"
+}
+const icon=k=>`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
+const heart='<canvas data-heart aria-hidden="true"></canvas>';
+const btn=(a,name,c='',disable=false,more="")=>`<button class="${c}" data-a="${a}" ${disable?'disabled':''} ${more}>${name}</button>`;
+const key=(a,name,c='',disabled=false)=>btn(a,name,'btn '+c,disabled);
+const face=(p,mood="happy",style="after")=>`<canvas class="bust" aria-hidden="true" data-g="${p.g}" data-seed="${p.face}" data-cast="${Number.isInteger(p.id)?p.id:-1}" data-scene="${s?.seed||0}" data-mode="${mood}" data-outfit="${style}" data-hero="${p.hero?1:0}"></canvas>`;
+function paintPerson(c,blink=false){
+ const d=c.dataset;
+ portrait(c,{face:+d.seed,g:d.g,hero:d.hero==='1',id:+d.cast,scene:+d.scene},d.mode,d.outfit,blink)
+}
+function idleBlink(){
+ if(!document.hidden && !$('dialog').open && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   let list=Array.from(document.querySelectorAll('.hero-bt .bust,.arena-pic .bust')).filter(el=>el.dataset.mode!=='joy');
+   if(list.length){
+    let el=list[Math.floor(Math.random()*list.length)];
+    paintPerson(el,true);
+    setTimeout(()=>{if(el.isConnected)paintPerson(el)},116)
+   }
+ }
+ setTimeout(idleBlink,3100+Math.random()*2000)
+}
+setTimeout(idleBlink,3400);
+function paint(root=document){
+ root.querySelectorAll('[data-g]').forEach(c=>paintPerson(c));
+ root.querySelectorAll('[data-heart]').forEach(heartCanvas);
+ root.querySelectorAll('.title-art').forEach(titlePixels);
+}
+let audioEnabled=false, challenge=false, s=null, saved=null;
+function head(){
+ $('head').innerHTML=`${s?btn('self',heart+'婚活リバーサル！','brand'):'<div></div>'}
+ <div class="hgroup">${btn('sound',icon(audioEnabled?'sound':'mute'),'mini',false,'aria-label="効果音の切り替え" aria-pressed="'+audioEnabled+'"')}
+ ${btn('help',icon('help')+'遊び方','mini')}
+ ${s?btn('home',icon('home'),'mini',false,'aria-label="タイトルへ"'):''}
+ </div>`;paint($('head'))
+}
+function home(){
+ s=null;document.body.className="home";head();
+ const play=(g,t,col)=>btn('new/'+g,face({g,face:40,hero:true},g==='f'?'happy':'shy')+`<span class="btn hero-key ${col}">${t}で始める ${icon('next')}</span>`,'hero-bt')
+ $('stage').innerHTML=`<section class="title-screen">
+ <div class="tagline">180日間の婚活シミュレーション</div>
+ <h1 class="title-wrap" aria-label="婚活リバーサル！"><canvas class="title-art" aria-hidden="true"></canvas><i class="spark sp3"></i><i class="spark sp4"></i></h1>
+ <p class="intro">人生はガチャ。逆転の鍵は、あなたの一言。</p>
+ <div class="hero-pair">${play('f','女性','pink')}<div class="heartdrop">${heart}<i class="spark sp1"></i><i class="spark sp2"></i></div>${play('m','男性','cyan')}</div>
+ ${saved?key('resume','続きから　'+saved.player.name+'・'+saved.day+'日目 '+icon('next'),'resume'):''}
+ ${btn('challenge','<span class="toggle"></span> Fティアからの下克上モード','playmode',false,'aria-pressed="'+challenge+'"')}
+ <div class="about-time">${icon('time')} 1プレイ 約10〜15分　／　自動セーブ</div>
+ </section>`;paint($('stage'));window.scrollTo(0,0)
+}
+landscape();window.addEventListener('resize',landscape);
+
+
+const cash=n=>'¥'+n.toLocaleString('ja-JP');
+const signed=n=>n>0?'+'+n:String(n);
+const esc=t=>String(t).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+const rank=(v,big='')=>`<span class="rank t${v} ${big}">${RANK[v]}</span>`;
+const badge=(txt,t='')=>`<span class="badge ${t}">${txt}</span>`;
+const pic=(p,m='',mood='happy',style='after')=>`<div class="pic ${p.g} tone${p.face%6} ${m}">${face(p,mood,style)}</div>`;
+const title=(step,h,desc='')=>`<div class="page-title"><div class="kicker">${step}</div><h1>${h}</h1>${desc?'<p>'+desc+'</p>':''}</div>`;
+const action=html=>'<div class="actions">'+html+'</div>';
+const note=(h,text='',tone='')=>`<div class="note ${tone}"><b>${h}</b>${text?'<div>'+text+'</div>':''}</div>`;
+const guide=(body,label='担当仲人・こはる')=>`<div class="guide">${pic({g:'f',face:699},'small')}<div><b>${label}</b><p>${body}</p></div></div>`;
+const traits=p=>`<div class="traits">${[skills[p.skill],quirks[p.quirk]].map(([n,t],i)=>`<div>${badge(n,i?'rose':'aqua')}<p>${t}</p></div>`).join('')}</div>`;
+const stats=p=>`<div class="attributes">${[['年齢',p.age+'歳'],['年収',p.salary+'万円'],['身長',p.height+'cm']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
+function toolbar(){
+ const p=s.player;
+ return `<div class="toolbar"><button data-a="self" class="myself" aria-label="自分のプロフィールを見る">${pic(p,'tiny')}<span class="myname">${p.name}</span>${rank(tier(s))}<span class="meter-mini"><i style="width:${tier(s)===6?100:8.33*(s.score%12)}%"></i></span></button>
+ <div class="row wallet">${icon('yen')}<span>${s.cash.toLocaleString('ja-JP')}</span></div>
+ <div class="row timeleft">${icon('time')}<span><small>残り</small> ${180-s.day}<small> 日</small></span></div></div>`
+}
+function profile(){
+ let p=s.player;
+ return `<div class="slim">${title('LIFE GACHA　／　入会','あなたの人生ガチャ',s.challenge?'Fティアから始まる、180日の挑戦。':'この顔と特性で、180日の婚活に挑みます。')}
+ <div class="sheet profile"><div class="photos">
+ <div class="photo old"><span>ガチャ直後</span>${pic(p,'portrait','neutral','before')}${rank(s.birth,'lg')}</div>
+ <div class="camera">${icon('next')}<span>自動撮影</span></div>
+ <div class="photo new"><span>相談所の写真</span>${pic(p,'portrait','happy')}${rank(s.photo,'lg')}</div>
+ <div class="stamp">${s.photo>s.birth?'＋'+(s.photo-s.birth)+' UP!':'撮影完了'}</div></div>
+ <h2 class="center">${p.name} <small>${p.job}　／　婚活資金 ${cash(s.fund)}</small></h2>
+ ${stats(p)}${traits(p)}
+ </div>
+ ${action(key('find',female(s)?'届いた申し込みを見る '+icon('next'):'お相手を選ぶ '+icon('next')))}
+ <p class="caption">第一印象と会話で変動。最低 F 〜 最高 S。</p></div>`
+}
+function brief(c){
+ return `<div class="name">${c.name} <small>${c.age}歳</small></div><div class="bio">${c.job}　${c.salary}万円・${c.height}cm</div>`
+}
+function listBoard(){
+ const n=s.selected.length,min=minPicks(s),f=female(s);
+ return title('MATCHING　／　第'+s.wave+'期',f?'お見合いのお誘いが'+s.incoming+'件':'お見合いを申し込む',f?'会いたい人を1〜3人選択。自分から申し込んでもOK。':'気になる人を3人選択。仲人が日程を調整します。')+
+ `<div class="directory">${s.people.map(c=>{
+   let checked=s.selected.includes(c.id);
+   return '<div class="cast-slot">'+btn('pick/'+c.id,`<div class="select-top">${badge(c.inbound?'お誘い':'紹介',c.inbound?'rose':'aqua')}<span class="boxcheck">${checked?icon('check'):''}</span></div>
+   <div class="flexcard">${pic(c,'medium')}<div>${brief(c)}<div class="bio blue">${styles[c.style][0]} ・ ${c.hobby[0]}</div></div></div>
+   <div class="quote-small">${c.hobby[1]}</div>`,'sheet candidate '+(checked?'chosen':''),false,'aria-pressed="'+checked+'"')+btn('zoom/'+c.id,icon('zoom'),'zoom',false,'aria-label="'+c.name+'さんの顔を拡大"')+'</div>'
+ }).join('')}</div>
+ <div class="dock"><div><strong>${n} <small> / 3人</small></strong><small>　7日経過</small></div>${key('meet',n<min?'あと'+(min-n)+'人選ぶ':'お見合いに進む '+icon('next'),'',n<min)}</div>`
+}
+function meets(){
+ return `<div class="narrow">${title('FIRST MEETING　／　お見合い報告','もう一度、会いたい人は？','お見合いは自動で終了。仮交際を希望する人を選んで、仲人に返事を送ります。')}
+ <div class="stack">${s.meet.map(id=>{
+  let c=byId(s,id),met=c.status==='met',w=s.want.includes(id);
+  return btn('want/'+id,`${pic(c,'medium',met?'happy':'neutral')}<div class="grow">${brief(c)}<p>${met?c.intro:'今回はお見合い不成立です。'}</p>${met?badge('「'+styles[c.style][2]+'」','aqua'):''}</div>${met?'<span class="boxcheck">'+(w?icon('check'):'')+'</span>':''}`,'sheet meetcard '+(w?'chosen':''),!met,'aria-pressed="'+w+'"')
+ }).join('')}</div>${action(key('reply',s.want.length?s.want.length+'人に交際希望を送る '+icon('mail'):'全員を見送る',s.want.length?'':'white'))}
+ </div>`
+}
+function letter(){
+ let a=active(s);
+ return `<div class="slim">${title('MESSAGE　／　相談所からの連絡',a.length?a.length+'人と仮交際成立！':'お返事が届きました')}
+ ${guide(a.length?'お見合い、お疲れさまでした。お互いに「もう一度会いたい」とのお返事でした。連絡先の交換が済みましたので、次は初デートですね！':'今回は仮交際に進む方はいませんでした。また別のお相手をご紹介しますね。')}
+ <div class="stack">${s.meet.map(id=>{
+   const c=byId(s,id);return `<div class="sheet resultline">${pic(c,'small')}<div class="grow"><b>${c.name}さん</b><p>${({dating:'「次に会える日を楽しみにしています！」',pass:'お見合い不成立',no:'先方からお見送りのお返事がありました。',declined:'お見送りの意向をお伝えしました。'})[c.status]}</p></div>${c.status==='dating'?badge('仮交際','rose'):''}</div>`
+ }).join('')}</div>
+ ${action(key('hub',a.length?'デートの予定を決める '+icon('next'):'次のご縁を探す '+icon('next')))}</div>`
+}
+const feel=(c)=>c.guard>48?'sad':c.heart>80&&c.guard<20?'warm':c.guard>30?'neutral':'happy';
+function meters(c,delta=null){
+ let vals=[c.heart,c.trust,c.guard];
+ return `<div class="meters ${delta?'changes':''}">${['好意','信頼','警戒'].map((k,i)=>{
+ const change=delta&&delta[i]!==0;
+ return `<div class="meter v${i} ${i===2&&vals[i]>=60?'risk':''}"><label>${k}</label><div class="track" role="meter" aria-label="${k}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${vals[i]}"><div style="width:${vals[i]}%;--prev:${vals[i]-(delta?.[i]||0)}%"></div></div><b>${vals[i]}</b>${delta?`<strong class="${change?((delta[i]>0)===(i!==2)?'good':'bad'):''}">${change?signed(delta[i]):'–'}</strong>`:''}</div>`
+ }).join('')}</div>`
+}
+function req(c){
+ const v=steady(c);
+ let items=[[v?'真剣交際':'デート',v?c.exclusive:c.dates,v?4:3,'回'],['好意',c.heart,v?75:c.hGoal,''],['信頼',c.trust,v?75:c.tGoal,''],['警戒',c.guard,v?35:50,'以下']];
+ return `<div class="goals">${items.map(([name,val,target,unit],i)=>`<span class="${(i===3?val<=target:val>=target)?'met':''}">${(i===3?val<=target:val>=target)?'✓ ':'○ '}${name}${target}${unit}</span>`).join('')}</div>`
+}
+function hubView(){
+ let a=active(s),ser=a.some(steady);
+ let desc=ser?'結婚後のことを話し合いましょう。':'1回のデートは10日分。40日会わないと、その人との仮交際が終了します。';
+ return `<div class="narrow">${title('SCHEDULE　／　'+(ser?'真剣交際':'仮交際'),a.length?(ser?'二人の未来を描こう':'次は誰と会う？'):'新しいご縁へ',a.length?desc:'')}
+ ${s.notice?guide(s.notice):''}
+ <div class="stack">${a.map(c=>{
+  let yes=steady(c)?proposeReady(c):ready(c),left=40-(s.day-c.last);
+  return `<article class="sheet match">
+  <div class="match-profile">${pic(c,'medium',feel(c))}<div>${brief(c)}<div class="labels">${badge((steady(c)?'真剣 ':'デート ')+(steady(c)?c.exclusive:c.dates)+'回','aqua')}${badge(styles[c.style][0])}</div></div><div class="m-bars">${meters(c)}</div>
+  </div>
+  ${left<=10&&!ser?note('次に会わないと交際終了','前回から30日。予定を合わせる最後の機会です。','warning'):''}
+  <div class="requirements"><b>${ser?'婚約':'真剣交際'}の条件</b>${req(c)}</div>
+  <div class="row optrow">${btn('memo/'+c.id,'相手メモ','link')}${btn('split/'+c.id,'交際終了','link faint')}<div class="grow"></div>${key('place/'+c.id,'デート '+icon('next'),yes?'white compact':'compact',s.day+10>180)}${yes?key((ser?'proposal/':'commit/')+c.id,ser?'婚約へ':'真剣交際へ','pink compact'):''}</div></article>`
+ }).join('')}</div>
+ ${!a.length?guide('お相手探しに戻りましょう。前回の経験も、あなたのティアに反映されています。')+action(key('find','新しいお相手を探す '+icon('next'))):!ser?'<div class="backline">'+btn('fresh','今の仮交際を終了して、別のお相手を探す','subtle')+'</div>':''}</div>`
+}
+
+
+function places(){
+ const c=current(s);
+ return `<div class="slim">${title('DATE PLAN　／　'+(c.dates+1)+'回目',c.name+'さんとの予定','1回のデートで、4回の会話。活動日数を10日使います。')}
+ ${guide(c.name+'さんは「'+venues[c.favorite][0]+'」が好きみたい。好みに合うと好意が4上がり、警戒が3下がりますよ。')}
+ <div class="stack places">${venues.map(([n,,situation],i)=>btn('date/'+i,`<div class="grow"><b>${n}</b> ${i===c.favorite?badge('好み','rose'):''}<p>${situation}</p></div><span>${cash(cost(s,i))}</span> ${icon('next')}`,'sheet option',cost(s,i)>s.cash)).join('')}</div>
+ <div class="backline">${btn('hub','← 予定に戻る','subtle')}</div></div>`
+}
+function dateTitle(c){
+ return (steady(c)?'真剣交際 '+(c.exclusive+1):'仮交際 '+(c.dates+1))+'回目'
+}
+function dateIntro(){
+ let c=current(s),d=s.date,u=hurdles[d.upset];
+ return `<div class="slim">${title('DATE START　／　'+dateTitle(c),venues[d.v][0])}
+ <article class="sheet startdate">
+ <div class="introprofile">${pic(c,'large',feel(c))}<div>${brief(c)}<p class="blue">${styles[c.style][0]} ・ ${ntraits[c.trait][0]}</p><p>${ntraits[c.trait][1]}</p>
+ ${d.fav?badge('好きな場所　好意＋4　警戒−3','rose'):''}</div></div>
+ ${u?note(u[0]+'　'+(u[2]?'好意−'+u[2]+' ':'')+(u[3]?'信頼−'+u[3]+' ':'')+'警戒＋'+u[4],u[1],'warning'):note('相手のしぐさがヒント','話を聞く、次の一歩を提案する、好意を伝える。今、相手が一番求めている返事を選ぼう。')}
+ ${d.fresh>=0?`<div class="wish"><b>${c.name}さんの本音　／　${memories[d.fresh][0]}</b><p>「${visibleWish(c,d.fresh)}」</p><small>相手メモに記録しました</small></div>`:''}
+ ${meters(c)}
+ </article>
+ ${action(key('talk','会話を始める '+icon('next')))}</div>`
+}
+function talk(){
+ let c=current(s),d=s.date,t=d.cards[d.step],f=d.feedback,mem=t.kind==='memory';
+ let mood=f?f.hit?'joy':f.poor?'sad':'shy':feel(c);
+ let helpMsg=mem?'「'+visibleWish(c,d.fresh)+'」と話していましたね。':[
+  '今は共感が響きそう。結論を急がずに気持ちを聞いてみて。',
+  '今は具体的な提案が一番。次の行動をイメージできる言葉を。',
+  '二人の距離を縮めたいみたい。あなたの好意をまっすぐ伝えて。'][t.aim];
+ return `<div class="talk-wrap">
+ <div class="talk-head"><div>${dateTitle(c)} <span>／ ${venues[d.v][0]}</span></div><div class="turns"><strong class="mono">TALK　${d.step+1}/4</strong>${seq(4).map(i=>`<i class="${d.hist[i]?d.hist[i].hit?'hit':d.hist[i].poor?'miss':'even':i===d.step?'now':''}"></i>`).join('')}</div></div>
+ <div class="sheet arena">
+ <div class="battleaside"><div class="portraitbox">${pic(c,'arena-pic '+(f?(f.hit?'bounce':f.poor?'shake':''):''),mood)}<div class="nametag">${c.name} <small>${c.age}歳</small></div></div>
+ <div class="grow"><div class="row dist">${btn('memo/'+c.id,styles[c.style][0]+'・'+ntraits[c.trait][0]+' ›','link')}${d.combo>1?badge(d.combo+' COMBO','sun'):''}</div>
+ ${meters(c,f?f.delta:null)}</div></div>
+ <div class="dialogue"><div class="row dist"><b>${c.name}さん</b>${t.kind==='critical'?badge('勝負の一言 ×2','sun'):mem?badge('記憶の一言','aqua'):''}</div>
+ <p class="speech">${t.vals[0]}</p><p class="clue">${t.cue}</p></div>
+ </div>
+ ${f?`<section class="sheet reply ${f.hit?'yes':f.poor?'oops':''}">
+ <div class="myline">あなた　「${t.vals[f.a+1]}」</div>
+ <div class="reaction"><div class="row dist"><b>${f.result}</b>${f.ti!==tier(s)?badge(RANK[f.ti]+' → '+RANK[tier(s)]+' '+(tier(s)>f.ti?'UP':'DOWN'),'sun'):''}</div>
+ <p class="speech">「${f.reply}」</p>
+ <p class="why">${f.why}</p>${f.boons.length?'<div class="labels">'+f.boons.map(b=>badge(b)).join('')+'</div>':''}</div>
+ </section>${action(key('next',d.step===3?'デートを振り返る '+icon('next'):'次の話へ '+icon('next')))}`:
+ `<div class="tactics"><span>どう返す？</span><div class="row">${btn('memo/'+c.id,'相手メモ','tinybtn')}${btn('hint',icon('tip')+'仲人に相談 '+d.hints,'tinybtn gold',d.hinted||!d.hints)}</div></div>
+ ${d.hinted?`<p class="hint">仲人　${helpMsg}</p>`:''}
+ <div class="choices">${t.order.map((a,i)=>btn('say/'+a,`<span class="chip">${i+1}</span><span>${t.vals[a+1]}</span>${icon('next')}`,'choice '+(d.hinted&&a===t.aim?'hinted':''))).join('')}</div>`}
+ </div>`
+}
+function recap(){
+ let c=current(s),d=s.date,fail=c.status==='lost',go=steady(c)?proposeReady(c):ready(c);
+ const message=fail?c.lost:go?steady(c)?'お二人の結婚の意思が固まったようですね。次はプロポーズです。':c.name+'さんも真剣交際を希望しています。ほかの方との仮交際を終えて、一人と向き合うか考えてみましょう。':c.guard>=50?'少し警戒しているようです。警戒が78以上のままデートを終えると交際終了です。次は仲人への相談も使ってみて。':c.heart<c.trust?'信頼を築けています。気持ちを聞きたそうなときは、好意も言葉にしてみてください。':'返事に迷ったら、相手のしぐさに注目しましょう。二人の希望も相手メモで見返せます。';
+ return `<div class="slim">${title('DATE REPORT　／　'+c.dates+'回目',fail?'交際終了のお知らせ':d.hits===4?'二人の息がぴったり！':c.name+'さんとの振り返り')}
+ <article class="sheet startdate">
+ <div class="introprofile">${pic(c,'medium',fail?'sad':feel(c))}<div class="grow"><div class="row dist"><h3>会話成功　${d.hits} / 4</h3><div class="row">${rank(d.before)} → ${rank(tier(s))}</div></div>
+ ${meters(c,[c.heart-d.base[0],c.trust-d.base[1],c.guard-d.base[2]])}</div></div>
+ ${!fail?'<div class="requirements"><b>'+(steady(c)?'婚約':'真剣交際')+'の条件</b>'+req(c)+'</div>':''}
+ </article>${guide(message)}
+ ${d.drop.length?note('ほかのご縁について',d.drop.join('さん、')+'さんとは40日間予定が合わず、交際終了となりました。','warning'):''}
+ ${action(key('after',!fail&&steady(c)&&go?'プロポーズへ進む '+icon('next'):'次へ '+icon('next')))}</div>`
+}
+function steadyView(){
+ let c=current(s);
+ return `<div class="slim">${title('EXCLUSIVE　／　真剣交際','真剣交際が始まりました！')}
+ ${couple(c)}${guide(c.name+'さんも同じお気持ちです。ここからは二人だけの交際です。4回以上のデートで、お金・住まい・すれ違い・お祝いについて話してくださいね。')}
+ <div class="sheet inlay">${req(c)}</div>${action(key('hub','二人の予定を決める '+icon('next')))}</div>`
+}
+function couple(c){
+ return `<div class="couple">${pic(s.player,'large','happy')}${heart}${pic(c,'large','happy')}</div>`
+}
+
+
+function proposal(){
+ const c=current(s),f=female(s);
+ if(f)return `<div class="slim">${title('PROPOSAL　／　'+c.name+'さんから','プロポーズの返事は？')}
+ ${couple(c)}
+ <div class="sheet inlay center"><div class="kicker">${plans[c.wish][0]}</div><p class="speech">「初めて会ったとき、${c.hobby[0]}の話を聞いてくれたこと、今でも覚えています。これからも、隣にいてほしい。結婚してください」</p></div>
+ ${action(key('yes','二人で結婚を決める '+icon('next'),'pink')+key('wait','もう一度話したい','white',s.day+10>180))}
+ <div class="backline">${btn('split/'+c.id,'結婚を見送る','subtle')}</div></div>`
+ const select=(arr,num,attr)=>arr.map(([t,n],i)=>btn(attr+'/'+i,`<span>${t}</span><small>${n?cash(n):i||attr==='ring'?'当日 ¥0':'¥0'}</small>`,'plan '+(num===i?'picked':''),false,'aria-pressed="'+(num===i)+'"')).join('');
+ return `<div class="narrow">${title('PROPOSAL　／　婚約','どんなプロポーズにする？','年収'+s.player.salary+'万円　／　活動資金 '+cash(s.cash))}
+ ${guide('「'+plans[c.wish][2]+'」が'+c.name+'さんの好みです。金額よりも、二人らしさを大切に。')}
+ <div class="sheet planlist"><h3>場所と演出</h3><div class="plans">${select(plans,s.plan,'plan')}</div>
+ <h3>婚約指輪</h3><div class="plans">${select(rings,s.ring,'ring')}</div><small>「一緒に選ぶ」は後日購入。指輪代は当日の予算に含みません。</small>
+ <div class="row dist amount"><b>合計 ${cash(bill(s))}</b><b class="${s.cash<bill(s)?'bad':''}">${s.cash<bill(s)?'予算超過 '+cash(bill(s)-s.cash):'残り '+cash(s.cash-bill(s))}</b></div>
+ ${s.review?note('仲人からの最終確認','ご本人の希望とは違う演出です。このままでもプロポーズできます。好みに合わせると、好意とティアにボーナス！','warning'):''}</div>
+ ${action(key('yes',s.review?'このプランで決める':'プロポーズする '+icon('next'),'',s.cash<bill(s)))}
+ <div class="backline">${btn('wait','交際に戻る','subtle')}</div></div>`
+}
+function engaged(){
+ const c=current(s);
+ return `<div class="slim">${title('HAPPY END　／　婚約','ご成婚おめでとうございます！')}
+ ${couple(c)}
+ <div class="sheet inlay center"><h2>${s.player.name} ＆ ${c.name}</h2><p>${s.proposalText}</p>
+ <div class="wish"><b>数か月後</b><p>二人は婚姻届を提出。${c.promises>0?'初めてのお祝いには、二人で交わした約束を一つずつ思い出しました。':'新しい暮らしが始まりました。'}</p></div></div>
+ ${action(key('result','婚活レポートを見る '+icon('next')))}</div>`
+}
+function contact(){
+ let config=getLinks();
+ return `<div class="contact">${config.line||config.site?'<b>'+esc(config.name||'結婚相談所')+'で次の一歩を</b>':'<b>この結果を、実際の婚活に生かすなら</b>'}
+ <p>${s.won?'うまく伝わった一言を、あなた自身の言葉に置き換えてみましょう。':'難しかった場面を仲人と振り返ると、伝え方を変えるヒントになります。'}</p>
+ <div class="flexbtn">${config.line?'<a class="btn line" href="'+esc(config.line)+'" target="_blank" rel="noopener noreferrer">公式LINEで婚活のコツを聞く ↗</a>':''}${config.site?'<a class="btn white" href="'+esc(config.site)+'" target="_blank" rel="noopener noreferrer">相談所の詳細を見る ↗</a>':''}${btn('copy','相談用に結果をコピー','link')}</div></div>`
+}
+function trend(){
+ const data=[s.birth,...s.events.map(e=>e.tier)];if(data.at(-1)!==tier(s))data.push(tier(s));
+ return `<div class="trend"><div><b>活動中のティア推移</b><small>ガチャ → 現在</small></div><div class="bars">${data.map((t,i)=>`<span style="height:${20+11*t}%" class="t${t}" title="${i?s.events[i-1]?.title||'最終':'初期'}　${RANK[t]}">${RANK[t]}</span>`).join('')}</div></div>`
+}
+function ending(){
+ let st=s.stats,c=current(s);
+ let titleText=s.won?(s.peak>=5&&s.low<=1&&s.photo>=4?'転落からの復活成婚！':s.birth===0&&tier(s)===6?'大逆転！ FからSで成婚':s.birth<3&&tier(s)>s.birth?'下克上、成婚達成！':'二人でつかんだ成婚'):s.peak>=5&&tier(s)<=2?'波乱！ '+RANK[s.peak]+'から'+RANK[tier(s)]+'に転落':'今回の活動を終えました';
+ let top=st.types.indexOf(Math.max(...st.types)),moment=s.won?s.best:s.misstep||s.best;
+ let idea=!st.turns?'次は、少しでも気になる方に、もう一度会ってみるのも手です。':st.attempts&&st.mem<st.attempts/2?'相手の希望と何度か食い違いました。「相手メモ」を開いて、前に聞いた話をヒントにしてみましょう。':
+ st.hits<st.turns*.5?'しぐさと返事がかみ合わない場面がありました。視線が合って照れたら好意を、言葉に詰まったら共感を試してみましょう。':
+ !s.won?'相手の気持ちは読めています。次は予定を見直し、一緒にいたい人との時間を確保してみましょう。':
+ ['感情を受け止める返事をよく選びました。次の約束も具体的に伝えると関係が深まります。','具体的に動く提案をよく選びました。相手が迷ったときは、気持ちを聞く時間も大切に。','好意を言葉にする選択が多め。相手のペースも確かめながら話せたことが実を結びました。'][top];
+ const metrics=[['お見合い',st.met+'人'],['仮交際',st.dated+'人'],['デート',st.dates+'回'],['会話成功',st.hits+' / '+st.turns],['最大連続',st.combo+'回'],['支出',cash(s.spent)]];
+ return `<div class="narrow">${title('RESULT　／　活動 '+s.day+'日目',titleText,s.won?c.name+'さんと婚約。'+(s.birth===0?'最低ティアからの逆転を達成！':'二人の新しい暮らしが始まります。'):s.reason)}
+ <div class="sheet report">
+ <div class="evolution">${[['人生ガチャ',s.birth],['入会写真',s.photo],['最高',s.peak],['最終',tier(s)]].map(([t,v])=>`<div>${rank(v,'lg')}<span>${t}</span></div>`).join('<span class="arrow">→</span>')}</div>
+ ${trend()}<div class="metrics">${metrics.map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')}</div>
+ ${moment?`<div class="wish"><b>${moment.day}日目 ・ ${moment.who}さんとの一言</b><p>「${moment.question}」</p><p>あなた「${moment.reply}」</p><small>${moment.why}</small></div>`:''}
+ <h3>${st.turns?'よく選んだ会話は「'+labels[top]+'」':'次回へのヒント'}</h3><p>${idea}</p>
+ <details><summary>活動の記録　${s.events.length}件</summary>${s.events.map(e=>`<div class="entry"><b>${e.day}日目　${e.title}　${rank(e.tier)}</b><p>${e.body}</p></div>`).join('')}</details>
+ ${contact()}
+ </div>${action(key('replay','同じ人生でもう一度')+key('opposite','異性で遊ぶ','cyan')+key('home','タイトルへ','white'))}
+ <p class="caption">ゲーム内での行動に対する振り返りです。実際の成婚可能性を示すものではありません。</p></div>`
+}
+function reportText(){
+ let st=s.stats;
+ return '婚活リバーサル！  '+s.day+'日目　'+(s.won?'成婚':'活動終了')+'\nティア '+RANK[s.birth]+' → '+RANK[tier(s)]+'　お見合い'+st.met+'人　デート'+st.dates+'回　会話成功'+st.hits+'/'+st.turns+'\n'+(s.won?'自分に合う婚活の進め方を相談したいです。':'会話やお相手選びで工夫できることを相談したいです。')
+}
+
+
+const storageKey='konkatsu-reversal:1';
+function read(key){try{return JSON.parse(localStorage.getItem(storageKey+key))}catch{return null}}
+function storeLocal(k,v){try{localStorage.setItem(storageKey+k,JSON.stringify(v));return true}catch{return false}}
+function loadGame(){
+ const v=read('run');return v?.v===1&&v.phase&&v.player&&v.phase!=='end'?v:null
+}
+function getLinks(){return read('links')||LINKS}
+let toastTimer=null,playedSound=null,nsave=true;
+function toast(txt){
+ clearTimeout(toastTimer);$('toast').textContent=txt;$('toast').className='visible';
+ toastTimer=setTimeout(()=>{$('toast').className=''},2300)
+}
+function sound(k){
+ if(!audioEnabled)return;
+ try{
+ let ctx=playedSound||=new (window.AudioContext||window.webkitAudioContext)();
+ if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+ const arr=({high:[523,659,784],low:[294,196],photo:[392,523,659,1047],ring:[523,659,784,988,1047,1319],tick:[523]})[k]||[523];
+ arr.forEach((v,i)=>{
+  let o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.082;
+  o.type='square';o.frequency.value=v;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.018,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+(i===arr.length-1&&arr.length>1?.3:.09));o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.32)
+ })
+ }catch{}
+}
+function dialog(t,body){
+ const d=$('dialog');
+ d.innerHTML=`<div class="modalhead"><h2 id="dialogtitle">${t}</h2>${btn('close',icon('close'),'mini',false,'aria-label="閉じる"')}</div><div class="modalbody">${body}</div>`;
+ paint(d);if(!d.open)d.showModal();d.scrollTop=0
+}
+function confirmBox(t,desc,yes,a){
+ dialog(t,'<p>'+desc+'</p>'+action(key('close','やめる','white')+key(a,yes)))
+}
+function showHelp(){
+ dialog('遊び方',`<div class="help">
+ <h3>180日以内に、二人で婚約しよう</h3><p>性別を選ぶと、顔・仕事・特性を自動で抽選。撮影でティアが上がることも。Fは最低、Sは最高。入会後の会話で何度でも変わります。</p>
+ ${!s?`<details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>顔や特性を固定した再現用のガチャです。結果は会話と行動次第。通常プレイと同じルールです。</p>
+<div class="scenario"><b>最低条件からの逆転</b><p>初期 F → 撮影後 F　／　年収240万円・資金12万円</p>
+<div class="row">${key('sample/f7349','女性・明日香','compact pink')}${key('sample/m7349','男性・和也','compact cyan')}</div></div>
+<div class="scenario"><b>最高ティアを守れる？</b><p>初期 S → 撮影後 S　／　すれ違いが続くと転落も</p>
+<div class="row">${key('sample/f4','女性・凛','compact pink')}${key('sample/m4','男性・亮平','compact cyan')}</div></div></details>`:''}
+ <h3>01　お見合いと返事</h3><p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込み。結果を見て希望する人を選び、双方の気持ちが一致したら仮交際へ。</p>
+ <h3>02　しぐさから気持ちを読む</h3>
+ <p>デートは10日で4手。相手が言葉に詰まったら共感、予定を気にしたら提案、照れていたら好意を伝えるのがコツ。勝負の一言ではティアの増減も2倍です。</p>
+ <p>迷ったら「仲人に相談」で正解のヒント。「相手メモ」で聞いた本音を確認。警戒が78以上のままデートが終わると交際終了。40日間会えない相手ともお別れです。</p>
+ <h3>03　一人を選び、二人の未来へ</h3>
+ <p>仮交際で最低3回、真剣交際で最低4回デート。必要な好意と信頼を積み上げ、警戒を抑えます。次の段階の条件は各相手の欄で確認できます。</p>
+ <h3>04　時間と予算</h3><p>お見合いはまとめて7日。男性は1件1,800円を負担。30日ごとに年収に応じた活動費が入り、月会費1万円を支払います。出会いをやり直すには最短77日必要です。</p>
+ <h3>プレイデータ</h3><p>このブラウザに自動保存します。端末の設定やプライベートモードでは保存できない場合があります。再挑戦では人物や好みを再現。選択によって未来は変わります。</p>
+ <p class="fine">登場人物・日数・費用・ティアはゲーム上の架空の設定です。人物の価値や現実の成婚率を表しません。</p>
+ ${!s?'<details><summary>運営者向け</summary>'+btn('settings',icon('settings')+' 相談所の案内先を設定する','link')+'</details>':''}
+ </div>${action(key('close','閉じる'))}`)
+}
+function settings(){
+ let c=getLinks();
+ dialog('結果画面の案内先',`<p>空欄のボタンは表示しません。設定はこのブラウザに保存されます。配布用には「設定入りHTMLを保存」を使えます。</p>
+ <div class="settings">${[['name','相談所名'],['line','公式LINEのURL'],['site','公式サイトのURL']].map(([i,k])=>`<label>${k}<input type="${i==='name'?'text':'url'}" id="link-${i}" maxlength="${i==='name'?45:500}" autocomplete="off" placeholder="${i==='name'?'未設定':'https://'}" value="${esc(c[i]||'')}"></label>`).join('')}</div><div class="bad" id="error" role="alert"></div>
+ ${action(key('links','設定を保存')+key('download','設定入りHTMLを保存','cyan'))}`)
+}
+function saveLinks(exportGame){
+ const conf={};
+ for(let i of ['name','line','site']){
+  let v=$('link-'+i).value.trim();
+  if(v&&i!=='name'){
+   try{let u=new URL(v);if(u.protocol!=='https:'||u.username||u.password)throw Error();v=u.href}
+   catch{$('error').textContent='https:// から始まる有効なURLを入力してください。';return}
+  }
+  conf[i]=v
+ }
+ let savedOk=storeLocal('links',conf);
+ if(!savedOk)Object.assign(LINKS,conf);
+ if(exportGame){
+   let doc=document.documentElement.cloneNode(true);
+   for(let id of ['stage','dialog','toast','head']){const el=doc.querySelector('#'+id);el.innerHTML='';el.removeAttribute('open');el.removeAttribute('class')}
+   let tag=doc.querySelector('script');
+   tag.textContent=tag.textContent.replace(/^const LINKS = .*;$/m,()=>'const LINKS = '+JSON.stringify(conf).replaceAll('<','\\u003c').replaceAll('>','\\u003e')+';');
+   const file=URL.createObjectURL(new Blob(['<!doctype html>\n'+doc.outerHTML],{type:'text/html;charset=utf-8'}));
+   let link=document.createElement('a');link.href=file;link.download='konkatsu-reversal-configured.html';link.click();setTimeout(()=>URL.revokeObjectURL(file),4000)
+ }
+ $('dialog').close();toast(exportGame?'設定入りHTMLを作成しました':savedOk?'設定を保存しました':'このタブでのみ有効です')
+}
+function self(){
+ let p=s.player;
+ dialog('あなたのプロフィール',`<div class="introprofile">${pic(p,'large')}<div>${brief(p)}<div class="row">初期 ${rank(s.birth)} → 現在 ${rank(tier(s))}</div></div></div>
+ ${traits(p)}
+ <div class="wish">${tier(s)===6?'最高のSティアです。':'次のティアまであと'+(12-s.score%12)+'ポイント。'}<br>初期資金 ${cash(s.fund)}　累計支出 ${cash(s.spent)}</div>
+ <p>毎月の活動費 ${cash(Math.round(p.salary/20)*1000)}　月会費 ¥10,000</p>
+ <p>活動 ${s.day}日目　／　デート ${s.stats.dates}回</p>
+ ${action(key('close','戻る'))}`)
+}
+function closeUp(c){
+ const canPick=!s.selected.includes(c.id);
+ dialog(c.name+'さんのプロフィール',`<div class="closeup">
+ ${pic(c,'full-art')}<div>${brief(c)}</div>
+ <div>${badge(styles[c.style][0],'aqua')} ${badge(c.hobby[0],'rose')}</div><p>「${c.hobby[1]}」</p></div>
+ ${action(key('close','一覧に戻る','white')+key('pick/'+c.id,canPick?(s.selected.length===3?'3人選択中':'この人を選ぶ'):'選択を外す','',canPick&&s.selected.length===3))}`)
+}
+function memo(c){
+ dialog(c.name+'さんのメモ',`<div class="introprofile">${pic(c,'large')}<div>${brief(c)}<p>${c.hobby[1]}</p></div></div>
+ ${meters(c)}
+ ${note(styles[c.style][0],styles[c.style][2])}${note(ntraits[c.trait][0],ntraits[c.trait][1],'normal')}
+ <div class="wish"><b>これまでに聞いた本音</b><p>好きなデート　${venues[c.favorite][0]}</p>
+ ${c.clues.map(i=>`<p>${memories[i][0]}　「${visibleWish(c,i)}」</p>`).join('')}</div>${req(c)}${action(key('close','戻る'))}`)
+}
+
+
+const views={profile,board:listBoard,meet:meets,letter,hub:hubView,place:places,intro:dateIntro,talk,recap,exclusive:steadyView,propose:proposal,engaged,end:ending};
+function render(stay=false){
+ let y=window.scrollY;
+ document.body.className=s.phase;
+ if($('dialog').open)$('dialog').close();
+ saved=s.phase==='end'?null:s;
+ if(!storeLocal('run',saved)&&nsave){toast('保存できない環境です。このタブで続けてください。');nsave=false}
+ head();
+ $('stage').innerHTML=`<div class="shell">${['profile','end','engaged'].includes(s.phase)?'':toolbar()}${views[s.phase]()}</div>`;
+ paint($('stage'));
+ if(!stay)window.scrollTo(0,0);else window.scrollTo(0,y)
+}
+function start(g){
+ const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+ s=initGame(seed,g,challenge);sound('photo');render()
+}
+async function copyResults(){
+ let txt=reportText();
+ try{await navigator.clipboard.writeText(txt);toast('結果をコピーしました。')}
+ catch{dialog('相談用の記録','<textarea readonly class="copytext">'+esc(txt)+'</textarea>'+action(key('close','閉じる')));$('dialog').querySelector('textarea').select()}
+}
+function route(raw){
+ const [a,x]=raw.split('/'),n=+x;
+ let stay=false;
+ if(!['say','sound','new','yes'].includes(a))sound('tick');
+ switch(a){
+  case 'sound':audioEnabled=!audioEnabled;storeLocal('sound',audioEnabled);sound('high');head();return;
+  case 'challenge':challenge=!challenge;home();return;
+  case 'help':showHelp();return;
+  case 'close':$('dialog').close();return;
+  case 'settings':settings();return;
+  case 'links':case 'download':saveLinks(a==='download');return;
+  case 'self':self();return;
+  case 'home':home();return;
+  case 'sample':if(saved)return confirmBox('同じ条件で挑戦しますか？','進行中のデータは上書きされます。','挑戦する','fixed/'+x);
+  case 'fixed':s=initGame(+x.slice(1),x[0]);sound('photo');break;
+  case 'new':if(saved)return confirmBox('新しい人生を始めますか？','進行中のデータは新しいプレイで上書きされます。','始める','start/'+x);start(x);return;
+  case 'start':start(x);return;
+  case 'resume':s=saved;break;
+  case 'replay':case 'opposite':s=initGame(s.seed,a==='replay'?s.player.g:female(s)?'m':'f',s.challenge);break;
+  case 'find':board(s);break;
+  case 'pick':case 'want':{
+   let list=a==='pick'?s.selected:s.want;
+   if(list.includes(n))list.splice(list.indexOf(n),1);
+   else if(list.length<3)list.push(n);else return toast('一度に選べるのは3人までです。');
+   stay=true;break
+  }
+  case 'meet':meetings(s);break;
+  case 'reply':if(!s.want.length)return confirmBox('全員を見送りますか？','お断りの返事を仲人からお伝えします。','見送る','skip');sendReplies(s);break;
+  case 'skip':sendReplies(s);break;
+  case 'hub':hub(s);break;
+  case 'fresh':return confirmBox('お相手を探し直す',s.day+77>180?'残り日数が足りないため、現在の交際を終えると活動終了になります。':'現在の仮交際はすべて終わります。','交際を終える','again');
+  case 'again':active(s).forEach(c=>split(s,c,'新しいご縁を探すことに。'));hub(s);if(s.phase!=='end')board(s);break;
+  case 'zoom':return closeUp(byId(s,n));
+  case 'memo':memo(byId(s,n));return;
+  case 'split':return confirmBox(byId(s,n).name+'さんとの交際を終了？','仲人がお断りを伝えます。'+(s.day+77>180&&active(s).length===1?'ほかのご縁を探す日数が足りず、今回の活動は終わります。':'この相手との交際には戻れません。'),'終了する','part/'+n);
+  case 'part':split(s,byId(s,n),'自分の意思で交際を終了しました。');hub(s,'お相手に交際終了のご意向をお伝えしました。');break;
+  case 'place':s.phase='place';s.focus=n;break;
+  case 'date':beginDate(s,s.focus,n);break;
+  case 'talk':s.phase='talk';break;
+  case 'hint':askHint(s);stay=true;break;
+  case 'say':answer(s,n);sound(s.date.feedback.hit?'high':s.date.feedback.poor?'low':'tick');break;
+  case 'next':proceed(s);break;
+  case 'after':afterDate(s);break;
+  case 'commit':return confirmBox(byId(s,n).name+'さんと真剣交際へ','ほかの方との仮交際をすべて終了し、二人で結婚を考える期間に入ります。','一人に決める','exclusive/'+n);
+  case 'exclusive':exclusive(s,n);sound('photo');break;
+  case 'proposal':prepare(s,n);break;
+  case 'ring':case 'plan':s[a]=n;s.review=false;stay=true;break;
+  case 'wait':hub(s);break;
+  case 'yes':commit(s);sound(s.phase==='engaged'?'ring':'tick');break;
+  case 'result':finish(s,true,'婚約');break;
+  case 'copy':copyResults();return;
+  default:return
+ }
+ render(stay)
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-a]');
+ if(!b||b.disabled||!document.contains(b))return;
+ route(b.dataset.a)
+});
+document.addEventListener('keydown',e=>{
+ if($('dialog').open||e.metaKey||e.ctrlKey||e.altKey||s?.phase!=='talk'||e.repeat)return;
+ if(!s.date.feedback&&/^[123]$/.test(e.key)){e.preventDefault();route('say/'+s.date.cards[s.date.step].order[+e.key-1])}
+ else if(s.date.feedback&&e.key==='Enter'){e.preventDefault();route('next')}
+});
+audioEnabled=!!read('sound');saved=loadGame();home();
+
