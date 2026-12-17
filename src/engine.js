@@ -11,7 +11,9 @@ function shuffle(rng,arr){
  const a=arr.slice();for(let i=a.length-1;i;i--){let j=int(rng,0,i);[a[i],a[j]]=[a[j],a[i]]}return a
 }
 const seq=n=>Array.from({length:n},(_,i)=>i);
-const tier=s=>Math.min(6,Math.floor(s.score/12));
+const TIER_STEP=12, MAX_TIER=RANK.length-1;
+const tier=s=>Math.min(MAX_TIER,Math.floor(s.score/TIER_STEP));
+const pointsToNext=s=>tier(s)===MAX_TIER?0:TIER_STEP-s.score%TIER_STEP;
 const female=s=>s.player.g==='f';
 const byId=(s,id)=>s.people.find(c=>c.id===id);
 const active=s=>s.people.filter(c=>c.status==='dating'||c.status==='steady');
@@ -30,15 +32,28 @@ function initGame(seed,g,challenge=false){
  height:g==='f'?int(rng,149,177):int(rng,159,191),salary:10*int(rng,24,47+6*birth),skill:int(rng,0,7),quirk:int(rng,0,7)};
  rng();const photo=birth;player.cast=pools[g][player.face%32];player.name=castNames[player.cast];
  let fund=10000*Math.round(player.salary*int(rng,5,13)*.01);
- let s={v:1,seed,challenge,player,birth,photo,score:photo*12+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
+ let s={v:1,seed,challenge,player,birth,photo,score:photo*TIER_STEP+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
+ tierHistory:[{day:1,tier:birth,title:'運命ガチャ'}],introduced:0,
  wave:0,people:[],phase:'drawn',focus:-1,selected:[],meet:[],want:[],steadyCount:0,
  stats:{met:0,dated:0,dates:0,turns:0,hits:0,wrong:0,missRow:0,combo:0,hints:0,types:[0,0,0],mem:0,attempts:0,loss:0},
  events:[],bag:{},notice:'',plan:0,ring:0,review:false};
 
  return s
 }
-function adjust(s,d){
- s.score=cap(s.score+d,0,83);s.peak=Math.max(s.peak,tier(s));s.low=Math.min(s.low,tier(s))
+function shoot(s){
+ if(s.phase!=='drawn')return;
+ const bonus=prng(s.seed^0xa52c49)()<(s.player.quirk===4?.2:.1);
+ s.photo=Math.min(MAX_TIER,s.birth+Number(bonus));s.phase='profile';
+ s.score=s.photo*TIER_STEP+4;s.peak=s.photo;
+ s.tierHistory?.push({day:s.day,tier:s.photo,title:'入会写真'});
+ logEvent(s,'入会写真',s.birth===s.photo?RANK[s.photo]+'ティアで活動開始。':RANK[s.birth]+'から'+RANK[s.photo]+'へ。撮影で第一印象が変わった。')
+}
+function adjust(s,d,title){
+ const before=tier(s);
+ s.score=cap(s.score+d,0,(MAX_TIER+1)*TIER_STEP-1);
+ const after=tier(s);
+ s.peak=Math.max(s.peak,after);s.low=Math.min(s.low,after);
+ if(before!==after)s.tierHistory?.push({day:s.day,tier:after,title})
 }
 function logEvent(s,title,body){s.events.push({day:s.day,title,body,tier:tier(s)})}
 function pay(s,n){s.cash-=n;s.spent+=n}
@@ -54,12 +69,15 @@ function board(s){
  s.incoming=n;s.people=[];s.selected=[];s.want=[];s.meet=[];s.focus=-1;
  const deck=shuffle(prng(s.seed+715),pools[g]);
  const qty=Math.max(6,n+2),hobbies=shuffle(rng,passions);
+ // A wave reserves ten IDs, but only the profiles actually shown consume the deck.
+ const offset=s.introduced??(s.wave-1)*10;
+ s.introduced=offset+qty;
  for(let i=0;i<qty;i++){
    let id=(s.wave-1)*10+i,seed=int(rng,121,15678920);
    let pref=int(rng,0,styles.length-1),fit=int(rng,0,3),rank=int(rng,0,6);
-   const cast=deck[id%deck.length];const c={id,seed,cast,name:castNames[cast],face:int(rng,1,999999),g,age:int(rng,25,42),salary:10*int(rng,27,80+5*rank),height:g==='f'?int(rng,150,176):int(rng,160,189),
+   const cast=deck[(offset+i)%deck.length];const c={id,seed,cast,name:castNames[cast],face:int(rng,1,999999),g,age:int(rng,25,42),salary:10*int(rng,27,80+5*rank),height:g==='f'?int(rng,150,176):int(rng,160,189),
     job:pick(rng,jobs),hobby:hobbies[i],rank,style:pref,trait:int(rng,0,ntraits.length-1),favorite:int(rng,0,3),wish:int(rng,0,4),
-    mem:seq(6).map(()=>int(rng,0,2)),inbound:i<n,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
+    ...dealMemories(rng,seed),inbound:i<n,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
     intro:pick(rng,['お茶を飲むのも忘れて、趣味の話で盛り上がりました。','帰り際、緊張がほどけてやっと笑顔が見えました。','お互いの仕事の話をしているうちに、あっという間に一時間。','言葉の間が心地よく、飾らずに過ごせました。','休日の話から、意外な共通点が見つかりました。','たまに会話が止まっても、丁寧に言葉を選んでくれました。']),
     status:'new',dates:0,exclusive:0,heart:12+fit*2+tier(s)+(s.player.quirk===6?4:0),trust:int(rng,13,21),guard:int(rng,13,26),last:0,
     hGoal:int(rng,42,50),tGoal:int(rng,42,50),tempo:int(rng,1,3),mood:shuffle(rng,[0,1,2]),clues:[],promises:0,seen:[],lost:''};
@@ -101,11 +119,15 @@ function hub(s,notice=''){
    if(s.day+77>180)return finish(s,false,'新しい出会いから婚約までに必要な日数が足りなくなりました。');
    return
  }
- if(!a.some(c=>s.day+(remaining(c)||+!proposeReady(c))*10<=180)){
+ if(!a.some(c=>s.day+remaining(c)*10<=180)){
   return finish(s,false,'残りの日数では、二人の気持ちを確かめる時間が足りませんでした。')
  }
 }
-function remaining(c){return steady(c)?Math.max(0,4-c.exclusive):Math.max(0,3-c.dates)+4}
+function remaining(c){
+ // Meeting the date count alone is not enough to advance.
+ if(steady(c))return proposeReady(c)?0:Math.max(1,4-c.exclusive);
+ return ready(c)?4:Math.max(1,3-c.dates)+4
+}
 const ready=c=>c.dates>=3&&c.heart>=c.hGoal&&c.trust>=c.tGoal&&c.guard<=50;
 const proposeReady=c=>c.exclusive>=4&&c.heart>=75&&c.trust>=75&&c.guard<=35;
 const cost=(s,v)=>Math.round(venues[v][1]*(s.player.quirk===5?.8:1));
@@ -118,18 +140,64 @@ function exclusive(s,id){
 }
 function split(s,c,why){
  c.status='lost';c.lost=why;s.stats.loss++;
- if(s.player.quirk!==7)adjust(s,-8);
+ if(s.player.quirk!==7)adjust(s,-8,'交際終了');
  logEvent(s,'交際終了',c.name+'さんとお別れ。'+why)
 }
 function finish(s,won,why){
  s.won=won;s.reason=why;s.phase='end';
  if(won)logEvent(s,'成婚退会',current(s).name+'さんとの婚約が決まりました。');
 }
-function nextDeck(s,group,src,rng){
- if(!s.bag[group]?.length)s.bag[group]=shuffle(rng,seq(src.length));
- return src[s.bag[group].pop()]
+function dealMemories(rng,seed){
+ // Shuffle within each relationship stage without changing the seeded sequence of answers.
+ const order=prng(seed+101);
+ const topics=[...shuffle(order,[0,1]),...shuffle(order,[2,3,4,5])];
+ const mem=[];
+ for(const topic of topics)mem[topic]=int(rng,0,2);
+ return {mem,topics}
 }
-const newMemory=(c)=>steady(c)?c.exclusive<4?2+c.exclusive:-1:c.dates<2?c.dates:-1;
+function newMemory(c){
+ const slot=steady(c)?c.exclusive<4?2+c.exclusive:-1:c.dates<2?c.dates:-1;
+ return c.topics?.[slot]??slot // Keep the original order for existing saves.
+}
+function nextDeck(s,group,rng,recent){
+ const src={casual,tension,life}[group];
+ if(!s.bag[group]?.length){
+  const deck=shuffle(rng,seq(src.length));
+  // Draw from the end. Defer questions seen on this or the previous date.
+  const seen=i=>recent.has(src[i][0]);
+  s.bag[group]=deck.filter(seen).concat(deck.filter(i=>!seen(i)))
+ }
+ const row=src[s.bag[group].pop()];
+ recent.add(row[0]);
+ return row
+}
+function dealConversation(s,c,rng,fresh){
+ const memTurn=fresh>=0?int(rng,2,3):-1,crisis=c.dates>0?int(rng,0,1):-1;
+ const pool=steady(c)?['life','tension','life','life']:['casual','casual','tension','casual'];
+ const previous=s.date?.cards||[],recent=new Set(previous.map(t=>t.vals[0]));
+ const usedCues=new Set([previous.at(-1)?.cue]);
+ const cards=[],topics=[];
+ for(let i=0;i<4;i++){
+  const special=i===memTurn,group=pool[i];
+  if(!special)topics.push({kind:group,vals:nextDeck(s,group,rng,recent)});
+  const favType=styles[c.style][1],other=pick(rng,c.mood);
+  let aim=special?c.mem[fresh]:rng()<(c.tempo/10+.16)?favType:other;
+  if(!special&&i>=2&&cards[i-1].aim===aim&&cards[i-2].aim===aim)aim=(aim+int(rng,1,2))%3;
+  const bad=(aim+1+int(rng,0,1))%3;
+  const order=shuffle(rng,[0,1,2]);
+  const clue=special?'前に「'+memories[fresh][0]+'」について話したことを思い出そう。':pick(rng,cue[aim].filter(text=>!usedCues.has(text)));
+  usedCues.add(clue);
+  cards.push({aim,bad,order,cue:clue,num:int(rng,0,119)})
+ }
+ // Every regular question has one answer per intent. Vary their order independently
+ // of the intents, so replaying a seeded route keeps its original button sequence.
+ const prompts=shuffle(rng,topics);
+ return cards.map((card,i)=>{
+  if(i===memTurn)return {...card,kind:'memory',vals:[memories[fresh][1],...memories[fresh][2]]};
+  const {kind,vals}=prompts.pop();
+  return {...card,kind:i===crisis?'critical':kind,vals}
+ })
+}
 function beginDate(s,id,v){
  const c=byId(s,id),fee=cost(s,v);
  if(s.day+10>180||s.cash<fee||!active(s).includes(c))return;
@@ -141,23 +209,10 @@ function beginDate(s,id,v){
    let u=hurdles[upset];
    c.heart=cap(c.heart-u[2]);c.trust=cap(c.trust-u[3]);c.guard=cap(c.guard+u[4]);
  }
- const ix=newMemory(c),fresh=ix<0?-1:ix;
- const memTurn=fresh>=0?int(rng,2,3):-1,crisis=c.dates>0?int(rng,0,1):-1;
- let pool=steady(c)?['life','tension','life','life']:['casual','casual','tension','casual'];
- const cards=[];
- for(let i=0;i<4;i++){
-  let special=i===memTurn;
-  let group=pool[i],vals=special?[memories[ix][1],...memories[ix][2]]:nextDeck(s,group,{casual,tension,life}[group],rng);
-  const favType=styles[c.style][1],other=pick(rng,c.mood);
-  let aim=special?c.mem[ix]:rng()<(c.tempo/10+.16)?favType:other;
-  if(!special&&i>=2&&cards[i-1].aim===aim&&cards[i-2].aim===aim)aim=(aim+int(rng,1,2))%3;
-  const bad=(aim+1+int(rng,0,1))%3;
-  const kind=special?'memory':i===crisis?'critical':group;
-  cards.push({kind,vals,aim,bad,order:shuffle(rng,[0,1,2]),cue:special?'前に「'+memories[ix][0]+'」について話したことを思い出そう。':pick(rng,cue[aim]),num:int(rng,0,119)})
- }
+ const fresh=newMemory(c),cards=dealConversation(s,c,rng,fresh);
  s.date={upset,v,fee,fav,fresh,cards,step:0,hinted:false,hints:s.player.skill===5?2:1,hist:[],feedback:null,combo:0,base:[c.heart,c.trust,c.guard],before:tier(s),beforeScore:s.score};
  c.last=s.day;
- if(ix>=0&&!c.clues.includes(ix))c.clues.push(ix);
+ if(fresh>=0&&!c.clues.includes(fresh))c.clues.push(fresh);
  s.phase='intro'
 }
 
@@ -221,7 +276,7 @@ function answer(s,a){
  if(b>1&&c.trust>=66)b=Math.ceil(b*.55);
  const old=[c.heart,c.trust,c.guard],ti=tier(s);
  c.heart=cap(c.heart+h);c.trust=cap(c.trust+b);c.guard=cap(c.guard+g);
- adjust(s,effect);
+ adjust(s,effect,'会話 '+(d.step+1)+'手目');
  const delta=[c.heart-old[0],c.trust-old[1],c.guard-old[2]];
  st.turns++;st.hits+=+hit;st.wrong+=+poor;st.combo=Math.max(st.combo,d.combo);
  d.feedback={a,mem,hit,poor,result,reply,why,boons,delta,ti,hint};
@@ -266,7 +321,7 @@ function commit(s){
  if(!female(s)&&c.wish!==s.plan&&!s.review){
    s.review=true;return
  }
- pay(s,bill(s));if(s.plan===c.wish){adjust(s,4);c.heart=cap(c.heart+5)}
+ pay(s,bill(s));if(s.plan===c.wish){adjust(s,4,'プロポーズ');c.heart=cap(c.heart+5)}
  s.proposalText=plans[s.plan][0]+'。'+(female(s)?'二人で新しい一歩を踏み出しました。':s.ring?'婚約指輪も渡しました。':'指輪は後日、二人で選ぶ約束をしました。');
  s.phase="engaged"
 }

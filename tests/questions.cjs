@@ -1,0 +1,131 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const source = ['data.js', 'engine.js']
+  .map(name => fs.readFileSync(path.join(__dirname, '..', 'src', name), 'utf8'))
+  .join('\n');
+new Function('assert', '"use strict";\n' + source + '\n(' + tests.toString() + ')()')(assert);
+
+function tests() {
+  // Decode only the text shown to the player, using the game's dialogue catalogue.
+  // The expected answer must not depend on the scoring key (card.aim).
+  const replies = new Map([...casual, ...tension, ...life].map(([q, ...choices]) => [q, choices]));
+  const intent = new Map(cue.flatMap((group, i) => group.map(text => [text, i])));
+  assert.equal(intent.size, cue.flat().length);
+  const wishes = new Map(memories.map(([topic, q, answers, clues]) =>
+    [q, { topic, answer: new Map(clues.map((text, i) => [text, answers[i]])) }]));
+  function predict(question, clue, memo, choices) {
+    const memory = wishes.get(question);
+    let reply;
+    if (memory) {
+      assert.ok(clue.includes(memory.topic));
+      reply = memory.answer.get(memo.get(memory.topic));
+    } else {
+      reply = replies.get(question)[intent.get(clue)];
+    }
+    assert.ok(reply && choices.includes(reply), question + ' / ' + clue);
+    return choices.indexOf(reply);
+  }
+
+  function setup(seed, gender) {
+    const s = initGame(seed, gender);
+    shoot(s);
+    board(s);
+    s.selected = s.people.slice(0, 3).map(p => p.id);
+    meetings(s);
+    s.want = s.meet.filter(id => byId(s, id).status === 'met');
+    sendReplies(s);
+    hub(s);
+    return s;
+  }
+
+  const topicOrders = new Set();
+  const positions = [0, 0, 0], turnPositions = seq(4).map(() => [0, 0, 0]);
+  const afterButton = seq(3).map(() => [0, 0, 0]);
+  const intents = [0, 0, 0];
+  const tensionQuestions = new Set(tension.map(row => row[0]));
+  const tensionTurns = new Set(), sequences = new Set();
+  for (const gender of ['f', 'm']) {
+    for (let seed = 1; seed <= 1000; seed++) {
+      const s = setup(seed, gender), c = active(s)[0];
+      let previousButton = null;
+      // Continue after marriage becomes possible to exercise deck refills.
+      for (let date = 0; date < 17; date++) {
+        if (!steady(c) && ready(c)) {
+          exclusive(s, c.id);
+          hub(s);
+        }
+        const previous = s.date?.cards || [];
+        beginDate(s, c.id, 0);
+        assert.equal(s.phase, 'intro');
+        const { cards, fresh } = s.date;
+        assert.equal(cards.length, 4);
+        assert.equal(new Set([...previous, ...cards].map(t => t.vals[0])).size, previous.length + 4);
+        assert.equal(new Set(cards.map(t => t.cue)).size, 4);
+        assert.notEqual(previous.at(-1)?.cue, cards[0].cue);
+        assert.equal(cards.filter(t => t.kind === 'critical').length, date ? 1 : 0);
+        assert.equal(cards.filter(t => t.kind === 'memory').length, fresh < 0 ? 0 : 1);
+        if (date) assert.ok(cards.findIndex(t => t.kind === 'critical') < 2);
+        if (fresh >= 0) assert.ok(cards.findIndex(t => t.kind === 'memory') >= 2);
+        const memo = new Map(c.clues.map(i => [memories[i][0], visibleWish(c, i)]));
+        s.phase = 'talk';
+        let sequence = '';
+        for (const t of cards) {
+          const turn = s.date.step;
+          const [question, ...answers] = t.vals;
+          const choices = t.order.map(i => answers[i]);
+          assert.equal(new Set(choices).size, 3);
+          if (tensionQuestions.has(question)) tensionTurns.add(turn);
+          if (!wishes.has(question)) intents[intent.get(t.cue)]++;
+          const button = predict(question, t.cue, memo, choices);
+          positions[button]++;
+          turnPositions[turn][button]++;
+          if (previousButton !== null) afterButton[previousButton][button]++;
+          previousButton = button;
+          sequence += button;
+          answer(s, t.order[button]);
+          assert.equal(s.date.feedback.hit, true, question);
+          proceed(s);
+        }
+        sequences.add(sequence);
+        afterDate(s);
+        if (s.phase === 'propose' && date < 16) hub(s);
+      }
+      assert.equal(s.phase, 'propose');
+      assert.equal(s.stats.hits, 68);
+      assert.equal(s.stats.mem, 6);
+      assert.deepEqual(c.clues.slice(0, 2).sort(), [0, 1]);
+      assert.deepEqual(c.clues.slice(2).sort(), [2, 3, 4, 5]);
+      topicOrders.add(c.clues.join(''));
+    }
+  }
+  assert.equal(topicOrders.size, 2 * 24);
+  assert.equal(tensionTurns.size, 4);
+  assert.equal(sequences.size, 3 ** 4);
+  // An even marginal distribution alone would also accept a repeating 1-2-3 cycle.
+  for (const counts of [...turnPositions, ...afterButton, intents]) {
+    const total = counts.reduce((a, b) => a + b);
+    for (const n of counts) assert.ok(Math.abs(n / total - 1 / 3) < 0.02, counts.join('/'));
+  }
+
+  // Existing partners retain the old topic order. Saving must not reroll cards.
+  const s = setup(57, 'm'), c = active(s)[0];
+  delete c.topics;
+  beginDate(s, c.id, 0);
+  assert.equal(s.date.fresh, 0);
+  s.phase = 'talk';
+  const restored = JSON.parse(JSON.stringify(s));
+  for (const state of [s, restored]) {
+    for (const t of state.date.cards) {
+      answer(state, t.order[0]);
+      proceed(state);
+    }
+    afterDate(state);
+    beginDate(state, c.id, 0);
+    assert.equal(state.date.fresh, 1);
+  }
+  assert.deepEqual(restored.date, s.date);
+  console.log('OK — 男女各1,000件、34,000デート、136,000問。正解位置 1/2/3 = ' + positions.join('/'));
+  console.log('直前の正解位置ごとに次の位置を集計', afterButton);
+}

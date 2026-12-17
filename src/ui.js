@@ -1,7 +1,11 @@
 let audioEnabled=false, challenge=false, s=null, saved=null;
+const soundButton=()=>btn('sound',icon(audioEnabled?'sound':'mute'),'mini',false,'aria-label="効果音の切り替え" aria-pressed="'+audioEnabled+'"');
 function head(){
+ if(drawing){
+  $('head').innerHTML='<div></div>'+soundButton();return
+ }
  $('head').innerHTML=`${s?btn('self',heart+'婚活リバーサル！','brand'):'<div></div>'}
- <div class="hgroup">${btn('sound',icon(audioEnabled?'sound':'mute'),'mini',false,'aria-label="効果音の切り替え" aria-pressed="'+audioEnabled+'"')}
+ <div class="hgroup">${soundButton()}
  ${btn('help',icon('help')+'遊び方','mini')}
  ${s?btn('home',icon('home'),'mini',false,'aria-label="タイトルへ"'):''}
  </div>`;
@@ -14,10 +18,10 @@ function home(){
  <h1 class="title-wrap" aria-label="婚活リバーサル！">婚活<b>リバーサル</b><em>！</em><i class="spark sp3"></i><i class="spark sp4"></i></h1>
  <p class="intro">運命はガチャ。逆転の鍵は、あなたの一言。</p>
  <div class="hero-pair">${play('f','女性','pink')}<div class="heartdrop">${heart}<i class="spark sp1"></i><i class="spark sp2"></i></div>${play('m','男性','cyan')}</div>
- ${saved?key('resume','続きから　'+saved.player.name+'・'+saved.day+'日目 '+icon('next'),'resume'):''}
+ ${saved?key('resume','続きから　'+esc(saved.player.name)+'・'+saved.day+'日目 '+icon('next'),'resume'):''}
  ${btn('challenge','<span class="toggle"></span> Fティアからの下克上モード','playmode',false,'aria-pressed="'+challenge+'"')}
  <div class="about-time">${icon('time')} 1プレイ 約10〜15分　／　自動セーブ</div>
- </section>`;;window.scrollTo(0,0)
+ </section>`;window.scrollTo(0,0)
 }
 
 
@@ -36,7 +40,7 @@ const traits=p=>`<div class="traits">${[skills[p.skill],quirks[p.quirk]].map(([n
 const stats=p=>`<div class="attributes">${[['年齢',p.age+'歳'],['年収',p.salary+'万円'],['身長',p.height+'cm']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
 function toolbar(){
  const p=s.player;
- return `<div class="toolbar"><button data-a="self" class="myself" aria-label="自分のプロフィールを見る">${pic(p,'tiny')}<span class="myname">${p.name}</span>${rank(tier(s))}<span class="meter-mini"><i style="width:${tier(s)===6?100:8.33*(s.score%12)}%"></i></span></button>
+ return `<div class="toolbar"><button data-a="self" class="myself" aria-label="自分のプロフィールを見る">${pic(p,'tiny')}<span class="myname">${p.name}</span>${rank(tier(s))}<span class="meter-mini"><i style="width:${100*(1-pointsToNext(s)/TIER_STEP)}%"></i></span></button>
  <div class="row wallet">${icon('yen')}<span>${s.cash.toLocaleString('ja-JP')}</span></div>
  <div class="row timeleft">${icon('time')}<span><small>残り</small> ${180-s.day}<small> 日</small></span></div></div>`
 }
@@ -220,8 +224,10 @@ function contact(){
  <div class="flexbtn">${config.line?'<a class="btn line" href="'+esc(config.line)+'" target="_blank" rel="noopener noreferrer">公式LINEで婚活のコツを聞く ↗</a>':''}${config.site?'<a class="btn white" href="'+esc(config.site)+'" target="_blank" rel="noopener noreferrer">相談所の詳細を見る ↗</a>':''}${btn('copy','相談用に結果をコピー','link')}</div></div>`
 }
 function trend(){
- const data=[s.birth,...s.events.map(e=>e.tier)];if(data.at(-1)!==tier(s))data.push(tier(s));
- return `<div class="trend"><div><b>活動中のティア推移</b><small>ガチャ → 現在</small></div><div class="bars">${data.map((t,i)=>`<span style="height:${20+11*t}%" class="t${t}" title="${i?s.events[i-1]?.title||'最終':'初期'}　${RANK[t]}">${RANK[t]}</span>`).join('')}</div></div>`
+ // Older saves have only one snapshot per event.
+ const data=s.tierHistory||[{day:1,tier:s.birth,title:'運命ガチャ'},...s.events];
+ const bars=data.map(e=>`<span style="height:${20+11*e.tier}%" class="t${e.tier}" title="${e.day}日目　${esc(e.title)}　${RANK[e.tier]}">${RANK[e.tier]}</span>`).join('');
+ return '<div class="trend"><div><b>活動中のティア推移</b><small>ガチャ → 現在</small></div><div class="bars">'+bars+'</div></div>'
 }
 function ending(){
  let st=s.stats,c=current(s);
@@ -261,37 +267,53 @@ function toast(txt){
  clearTimeout(toastTimer);$('toast').textContent=txt;$('toast').className='visible';
  toastTimer=setTimeout(()=>{$('toast').className=''},2300)
 }
-function sound(k){
+const activeSounds=new Set();
+function stopSounds(){
+ for(const o of activeSounds)o.stop();
+ activeSounds.clear()
+}
+function playNotes(notes){
  if(!audioEnabled)return;
  try{
- let ctx=playedSound||=new (window.AudioContext||window.webkitAudioContext)();
- if(ctx.state==='suspended')ctx.resume().catch(()=>{});
- const arr=({high:[523,659,784],low:[294,196],photo:[392,523,659,1047],ring:[523,659,784,988,1047,1319],tick:[523]})[k]||[523];
- arr.forEach((v,i)=>{
-  let o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.082;
-  o.type='square';o.frequency.value=v;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.018,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+(i===arr.length-1&&arr.length>1?.3:.09));o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.32)
- })
+  const ctx=playedSound||=new (window.AudioContext||window.webkitAudioContext)();
+  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+  const start=ctx.currentTime;
+  for(const [offset,hz,duration,volume,wave] of notes){
+   const o=ctx.createOscillator(),g=ctx.createGain(),t=start+offset;
+   o.type=wave;o.frequency.value=hz;
+   g.gain.setValueAtTime(.0001,t);
+   g.gain.exponentialRampToValueAtTime(volume,t+.01);
+   g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+   o.connect(g).connect(ctx.destination);
+   o.onended=()=>activeSounds.delete(o);
+   o.start(t);o.stop(t+duration);activeSounds.add(o)
+  }
  }catch{}
+}
+function sound(k){
+ const arr=({high:[523,659,784],low:[294,196],photo:[392,523,659,1047],ring:[523,659,784,988,1047,1319],tick:[523]})[k]||[523];
+ playNotes(arr.map((hz,i)=>[i*.082,hz,i===arr.length-1&&i>0?.3:.09,.018,'square']))
 }
 function dialog(t,body){
  const d=$('dialog');
  d.innerHTML=`<div class="modalhead"><h2 id="dialogtitle">${t}</h2>${btn('close',icon('close'),'mini',false,'aria-label="閉じる"')}</div><div class="modalbody">${body}</div>`;
- ;if(!d.open)d.showModal();d.scrollTop=0
+ if(!d.open)d.showModal();d.scrollTop=0
 }
 function confirmBox(t,desc,yes,a){
  dialog(t,'<p>'+desc+'</p>'+action(key('close','やめる','white')+key(a,yes)))
 }
 function showHelp(){
  dialog('遊び方',`<div class="help">
- <h3>180日以内に、二人で婚約しよう</h3>${guide('担当プランナーのこはるです。お見合いの日程を調整したり、デート中に「仲人に相談」でお返事のヒントをお伝えしたりします。')}<p>性別を選び、運命ガチャを引いてプロフィールを決定。相談所で身だしなみを整えて撮影すると、S未満なら通常10％、写真映えの特性があれば20％の確率で1ティア上がります。Fは最低、Sは最高。入会後の会話で何度でも変わります。</p>
- ${!s?`<details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>顔や特性を固定した再現用のガチャです。結果は会話と行動次第。通常プレイと同じルールです。</p>
+ <h3>180日以内に、二人で婚約しよう</h3>${guide('担当プランナーのこはるです。お見合いの日程を調整したり、デート中に「仲人に相談」でお返事のヒントをお伝えしたりします。')}<p>性別を選び、運命ガチャで主人公を決定。演出はスキップできます。相談所で身だしなみを整えて撮影すると、S未満なら通常10％、写真映えの特性があれば20％の確率で1ティア上がります。Fは最低、Sは最高。入会後の会話で何度でも変わります。</p>
+ ${!s?`<details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>主人公と出会いを固定した再現用のガチャです。結果は会話と行動次第。通常プレイと同じルールです。</p>
 <div class="scenario"><b>最低条件からの逆転</b><p>初期 F → 撮影後 F　／　年収240万円・資金12万円</p>
-<div class="row">${key('sample/f7349','女性で挑戦','compact pink')}${key('sample/m7349','男性で挑戦','compact cyan')}</div></div>
+<div class="row">${key('sample/f7349','女性・愛花','compact pink')}${key('sample/m7349','男性・大輔','compact cyan')}</div></div>
 <div class="scenario"><b>最高ティアを守れる？</b><p>初期 S → 撮影後 S　／　すれ違いが続くと転落も</p>
-<div class="row">${key('sample/f4','女性で挑戦','compact pink')}${key('sample/m4','男性で挑戦','compact cyan')}</div></div></details>`:''}
+<div class="row">${key('sample/f4','女性・夏帆','compact pink')}${key('sample/m4','男性・朝陽','compact cyan')}</div></div></details>`:''}
  ${castBook()}<h3>01　お見合いと返事</h3><p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込み。結果を見て希望する人を選び、双方の気持ちが一致したら仮交際へ。</p>
  <h3>02　しぐさから気持ちを読む</h3>
- <p>デートは10日で4手。相手が言葉に詰まったら共感、予定を気にしたら提案、照れていたら好意を伝えるのがコツ。勝負の一言ではティアの増減も2倍です。</p>
+ <p>デートは10日で4手。話題が同じでも、相手が求める返事は変わります。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
+ <p>2回目以降のデートでは前半に「勝負の一言」があり、ティアの基本点が2倍になります。「記憶の一言」は本音を聞いた日の後半に出ます。</p>
  <p>迷ったら「仲人に相談」で正解のヒント。「相手メモ」で聞いた本音を確認。警戒が78以上のままデートが終わると交際終了。40日間会えない相手ともお別れです。</p>
  <h3>03　一人を選び、二人の未来へ</h3>
  <p>仮交際で最低3回、真剣交際で最低4回デート。必要な好意と信頼を積み上げ、警戒を抑えます。次の段階の条件は各相手の欄で確認できます。</p>
@@ -333,7 +355,7 @@ function self(){
  let p=s.player;
  dialog('あなたのプロフィール',`<div class="introprofile">${pic(p,'large')}<div>${brief(p)}<div class="row">初期 ${rank(s.birth)} → 現在 ${rank(tier(s))}</div></div></div>
  ${traits(p)}
- <div class="wish">${tier(s)===6?'最高のSティアです。':'次のティアまであと'+(12-s.score%12)+'ポイント。'}<br>初期資金 ${cash(s.fund)}　累計支出 ${cash(s.spent)}</div>
+ <div class="wish">${tier(s)===MAX_TIER?'最高のSティアです。':'次のティアまであと'+pointsToNext(s)+'ポイント。'}<br>初期資金 ${cash(s.fund)}　累計支出 ${cash(s.spent)}</div>
  <p>毎月の活動費 ${cash(Math.round(p.salary/20)*1000)}　月会費 ¥10,000</p>
  <p>活動 ${s.day}日目　／　デート ${s.stats.dates}回</p>
  ${action(key('close','戻る'))}`)
@@ -355,29 +377,25 @@ function memo(c){
 
 
 const views={drawn,profile,board:listBoard,meet:meets,letter,hub:hubView,place:places,intro:dateIntro,talk,recap,exclusive:steadyView,propose:proposal,engaged,end:ending};
+function saveRun(game){
+ saved=game;
+ if(!storeLocal('run',saved)&&nsave){toast('保存できない環境です。このタブで続けてください。');nsave=false}
+}
 function render(stay=false){
  let y=window.scrollY;
  document.body.className=s.phase;
  if($('dialog').open)$('dialog').close();
- saved=s.phase==='end'?null:s;
- if(!storeLocal('run',saved)&&nsave){toast('保存できない環境です。このタブで続けてください。');nsave=false}
+ saveRun(s.phase==='end'?null:s);
  head();
  $('stage').innerHTML=`<div class="shell">${['drawn','profile','end','engaged'].includes(s.phase)?'':toolbar()}${views[s.phase]()}</div>`;
- ;
  if(!stay)window.scrollTo(0,0);else window.scrollTo(0,y)
 }
-function shoot(s){
- if(s.phase!=='drawn')return;
- const bonus=prng(s.seed^0xa52c49)()<(s.player.quirk===4?.2:.1);
- s.photo=Math.min(6,s.birth+Number(bonus));s.phase='profile';
- s.score=s.photo*12+4;s.peak=s.photo;
- logEvent(s,'入会写真',s.birth===s.photo?RANK[s.photo]+'ティアで活動開始。':RANK[s.birth]+'から'+RANK[s.photo]+'へ。撮影で第一印象が変わった。')
-}
-function start(g){
+function start(g,mode=challenge){
+ if($('dialog').open)$('dialog').close();
  s=null;document.body.className='lottery';head();
  const balls=['#ff759a','#6edcec','#ffc848','#b596ff','#ff759a','#66cabe','#ffbf64','#f594bb','#a192ef','#68c7ff','#ff7965','#ffca54'];
  const toy='<div class="toy" aria-hidden="true"><div class="globe">'+balls.map((c,i)=>'<i style="--c:'+c+';left:'+[4,29,55,74,1,22,49,70,13,38,62,33][i]+'%;bottom:'+[1,-4,0,4,23,19,22,29,44,41,51,65][i]+'%;--r:'+(i*73)+'deg"></i>').join('')+'</div><div class="console"><b>♥</b><i></i></div></div>';
- $('stage').innerHTML='<div class="slim">'+title('01　／　'+(g==='f'?'女性':'男性')+(challenge?'・下克上モード':''),'運命ガチャ','どんな自分で、180日を過ごす？')+'<section class="drawbox">'+toy+'<div class="unknown">'+['年齢','年収','身長','職業'].map(t=>'<span>'+t+'<strong>？</strong></span>').join('')+'</div>'+key('draw/'+g,'運命ガチャを引く','pink drawcta')+btn('home','性別を選び直す','backchoice')+'</section></div>';
+ $('stage').innerHTML='<div class="slim">'+title('01　／　'+(g==='f'?'女性':'男性')+(mode?'・下克上モード':''),'運命ガチャ','どんな自分で、180日を過ごす？')+'<section class="drawbox">'+toy+'<div class="unknown">'+['年齢','年収','身長','職業'].map(t=>'<span>'+t+'<strong>？</strong></span>').join('')+'</div>'+key('draw/'+g,'運命ガチャを引く','pink drawcta')+btn('home','性別を選び直す','backchoice')+'</section></div>';
  window.scrollTo(0,0)
 }
 
@@ -392,10 +410,6 @@ function welcome(){
   ${key('shoot','よろしくお願いします！ 写真を撮る','pink kh-go')}
  </section>`)
 }
-function drawn(){
- const p=s.player;
- return '<div class="slim">'+title('02　／　ガチャ結果','あなたは'+p.name+'さん','')+'<section class="drawbox revealed"><div class="snap">'+pic(p,'life','neutral','before')+rank(s.birth,'lg')+'</div><div class="specs">'+[['年齢',p.age+'歳'],['年収',p.salary+'万円'],['身長',p.height+'cm'],['職業',p.job]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div><p>'+(s.birth===6?'最高ランクのS！　とっておきの一枚を撮ろう。':'髪と服を整えて、第一印象アップのチャンス！')+'</p>'+key('welcome','相談所へ行く '+icon('next'),'pink drawcta')+'</section></div>'
-}
 async function copyResults(){
  let txt=reportText();
  try{await navigator.clipboard.writeText(txt);toast('結果をコピーしました。')}
@@ -404,31 +418,32 @@ async function copyResults(){
 function route(raw){
  const [a,x]=raw.split('/'),n=+x;
  let stay=false;
- if(!['say','sound','new','yes'].includes(a))sound('tick');
+ if(drawing&&a!=='sound'&&a!=='reveal')return;
+ if(!['say','sound','new','yes','draw','reveal','fixed','sample','opposite','replay'].includes(a))sound('tick');
  switch(a){
-  case 'sound':audioEnabled=!audioEnabled;storeLocal('sound',audioEnabled);sound('high');head();return;
+  case 'sound':audioEnabled=!audioEnabled;storeLocal('sound',audioEnabled);if(audioEnabled)sound('high');else stopSounds();head();return;
   case 'challenge':challenge=!challenge;home();return;
   case 'help':showHelp();return;
   case 'close':$('dialog').close();return;
   case 'settings':settings();return;
   case 'links':case 'download':saveLinks(a==='download');return;
   case 'self':self();return;
-  case 'home':home();return;
+  case 'home':stopSounds();home();return;
   case 'sample':if(saved)return confirmBox('同じ条件で挑戦しますか？','進行中のデータは上書きされます。','挑戦する','fixed/'+x);
-  case 'fixed':s=initGame(+x.slice(1),x[0]);sound('photo');break;
+  case 'fixed':start(x[0],false);playDraw(initGame(+x.slice(1),x[0]));return;
   case 'new':if(saved)return confirmBox('新しい人生を始めますか？','進行中のデータは新しいプレイで上書きされます。','始める','start/'+x);start(x);return;
   case 'start':start(x);return;
   case 'resume':s=saved;break;
-  case 'replay':case 'opposite':s=initGame(s.seed,a==='replay'?s.player.g:female(s)?'m':'f',s.challenge);break;
-  case 'draw':{
-    if(document.body.className!=='lottery')return;
-    const b=document.querySelector('.drawcta');if(!b||b.disabled)return;
-    b.disabled=true;b.textContent='抽選中…';const box=b.closest('.drawbox');box.classList.add('rolling');
-    const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-    setTimeout(()=>{if(!box.isConnected)return;s=initGame(seed,x,challenge);sound('high');render()},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:800);return
+  case 'replay':case 'opposite':{
+    const game=initGame(s.seed,a==='replay'?s.player.g:female(s)?'m':'f',s.challenge);
+    start(game.player.g,game.challenge);playDraw(game);return
   }
+  case 'draw':
+    if(document.body.className==='lottery')playDraw(initGame(crypto.getRandomValues(new Uint32Array(1))[0],x,challenge));
+    return;
+  case 'reveal':finishDraw(true);return;
   case 'welcome':if(s?.phase==='drawn')welcome();return;
-  case 'shoot':if(s?.phase!=='drawn')return;shoot(s);sound(s.photo>s.birth?'ring':'photo');break;
+  case 'shoot':if(s?.phase!=='drawn')return;stopSounds();shoot(s);sound(s.photo>s.birth?'ring':'photo');break;
   case 'find':if(s.phase!=='profile'&&!(s.phase==='hub'&&!active(s).length))return;board(s);break;
   case 'pick':case 'want':{
    let list=a==='pick'?s.selected:s.want;
@@ -471,6 +486,7 @@ document.addEventListener('click',e=>{
  route(b.dataset.a)
 });
 document.addEventListener('keydown',e=>{
+ if(drawing&&e.key==='Escape'){e.preventDefault();finishDraw(true);return}
  if($('dialog').open||e.metaKey||e.ctrlKey||e.altKey||s?.phase!=='talk'||e.repeat)return;
  if(!s.date.feedback&&/^[123]$/.test(e.key)){e.preventDefault();route('say/'+s.date.cards[s.date.step].order[+e.key-1])}
  else if(s.date.feedback&&e.key==='Enter'){e.preventDefault();route('next')}

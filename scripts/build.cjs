@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const input=name=>fs.readFileSync(path.join(__dirname,'..','src',name),'utf8').trimEnd();
-const script=input('data.js')+'\n\n'+input('engine.js')+'\n\n\n\n'+input('art.js')+'\n\n'+input('anime.js')+'\n'+input('ui.js');
+const script=['data.js','engine.js','art.js','anime.js','gacha.js','ui.js'].map(input).join('\n\n');
 new Function(script);
 const html=`<!doctype html>
 <html lang="ja">
@@ -11,6 +11,7 @@ const html=`<!doctype html>
 <title>婚活リバーサル！｜180日間の婚活シミュレーション</title>
 <style>
 ${input('style.css')}
+${input('gacha.css')}
 </style>
 </head>
 <body>
@@ -31,5 +32,6 @@ ${script}
 
 })();
 </script>
-</body></html>`;
+</body></html>
+`;
 fs.writeFileSync(path.join(__dirname,'..','index.html'),html);

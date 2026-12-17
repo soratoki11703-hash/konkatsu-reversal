@@ -2,16 +2,59 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-
 // Load the same browser scripts in the same scope as the game. No DOM needed.
 const source = ['data.js', 'engine.js', 'anime.js']
   .map(name => fs.readFileSync(path.join(__dirname, '..', 'src', name), 'utf8'))
   .join('\n');
-const run = new Function("assert","s",'"use strict";\n' + source + "\n(" + tests.toString() + ")()");
+const run = new Function('assert', 's', '"use strict";\n' + source + '\n(' + tests.toString() + ')()');
 run(assert);
 
-
 function tests() {
+  function enroll(seed, g) {
+    const s = initGame(seed, g);
+    assert.equal(s.phase, 'drawn');
+    shoot(s);
+    assert.equal(s.phase, 'profile');
+    assert.equal(tier(s), s.photo);
+    return s;
+  }
+
+  // Fixed seeds keep this distribution check reproducible. S cannot be promoted.
+  const draws = 50000, weights = [2, 2, 3, 3, 3, 2, 2];
+  const counts = weights.map(() => 0), eligible = [0, 0], promoted = [0, 0];
+  for (let seed = 0; seed < draws; seed++) {
+    const s = enroll(seed, seed % 2 ? 'm' : 'f');
+    counts[s.birth]++;
+    assert.ok(s.photo === s.birth || s.photo === s.birth + 1);
+    if (s.birth === MAX_TIER) continue;
+    const group = Number(s.player.quirk === 4);
+    eligible[group]++;
+    promoted[group] += s.photo - s.birth;
+  }
+  weights.forEach((weight, i) => assert.ok(Math.abs(counts[i] / draws - weight / 17) < .01, RANK[i]));
+  [0.1, 0.2].forEach((rate, i) => assert.ok(Math.abs(promoted[i] / eligible[i] - rate) < .02, '撮影 ' + rate));
+  assert.equal(initGame(4, 'f', true).birth, 0);
+
+  // A second click must not shoot again. Preserve a peak lost within one date.
+  const history = enroll(7349, 'f');
+  shoot(history);
+  adjust(history, 8, '会話 3手目');
+  adjust(history, -5, '会話 4手目');
+  assert.deepEqual(history.tierHistory.map(e => e.tier), [0, 0, 1, 0]);
+  assert.equal(history.peak, 1);
+
+  // Count one extra date if the minimum number has been met but affection is short.
+  for (const [status, day, goal] of [['dating', 130, 45], ['steady', 170, 75]]) {
+    const exclusive = status === 'steady' ? 4 : 0;
+    for (const [extra, heart, phase] of [[0, goal - 1, 'hub'], [1, goal - 1, 'end'], [10, goal, 'hub']]) {
+      const s = enroll(7349, 'm');
+      s.day = day + extra;
+      s.people = [{status, dates: 3 + exclusive, exclusive, heart, hGoal: 45, trust: 80, tGoal: 45, guard: 10}];
+      hub(s);
+      assert.equal(s.phase, phase, status + ' day ' + s.day);
+    }
+  }
+
   function play(s, good) {
     const ranks = [];
     const moves = [];
@@ -32,8 +75,6 @@ function tests() {
         finish(s, true, 'win');
         break;
       }
-
-
       const c = active(s)[0];
       if (!steady(c) && ready(c)) {
         exclusive(s, c.id);
@@ -48,6 +89,7 @@ function tests() {
         const choice = good ? card.aim : card.bad;
         order += card.order.indexOf(choice) + 1;
         answer(s, choice);
+        assert.equal(s.tierHistory.at(-1).tier, tier(s));
         proceed(s);
       }
       moves.push(order);
@@ -61,9 +103,8 @@ function tests() {
     return { ranks, moves };
   }
 
-
   for (const g of ['f', 'm']) {
-    const start = initGame(7349, g);
+    const start = enroll(7349, g);
     assert.equal(start.birth, 0);
     assert.equal(start.photo, 0);
     const win = play(start, true);
@@ -72,30 +113,30 @@ function tests() {
     assert.deepEqual(win.moves, g === 'f'
       ? ['1112', '1321', '2111', '2111', '2111', '2233', '2212']
       : ['1223', '3122', '3122', '3132', '1331', '1112', '1112']);
-    const loss = play(initGame(7349, g), false);
+    const loss = play(enroll(7349, g), false);
     assert.deepEqual(loss.moves.slice(0, 2), g === 'f' ? ['3323', '2212'] : ['3331', '1213']);
-    const top = initGame(4, g);
+    const top = enroll(4, g);
     assert.equal(top.birth, 6);
     assert.deepEqual(play(top, false).ranks.slice(0, 3), ['B', 'E', 'F']);
 
-
     for (let seed = 1; seed <= 50; seed++) {
-      const s = initGame(seed, g);
-      for (let wave = 0; wave < 4; wave++) {
+      const s = enroll(seed, g), seen = [];
+      for (let wave = 0; wave < 6; wave++) {
         board(s);
         const faces = s.people.map(p => p.cast);
+        seen.push(...faces);
         assert.equal(new Set(faces).size, faces.length);
         for (const p of s.people) {
-          assert.equal(p.name,castNames[p.cast]);
-          assert.ok(face(p).includes('studio-'+castIds[p.cast]));
+          assert.equal(p.name, castNames[p.cast]);
+          assert.ok(face(p).includes('studio-' + castIds[p.cast]));
         }
       }
+      assert.equal(new Set(seen.slice(0, 32)).size, 32, '全員の紹介前に同じ人物が再登場');
     }
-
 
     let low = 0, high = 0;
     for (let seed = 1; seed <= 100000 && (low < 500 || high < 500); seed++) {
-      const s = initGame(seed, g);
+      const s = enroll(seed, g);
       if (s.photo === 0 && low < 500) {
         play(s, true);
         low++;
@@ -107,5 +148,5 @@ function tests() {
     assert.equal(low, 500);
     assert.equal(high, 500);
   }
-  console.log('OK — 攻略メモの固定ルート、逆転・転落計2,000件、相談所の写真400一覧');
+  console.log('OK — ガチャと撮影50,000件、日数とティア推移、固定ルート、逆転・転落計2,000件、紹介600一覧');
 }
