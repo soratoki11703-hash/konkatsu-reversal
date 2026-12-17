@@ -2,12 +2,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+
 // Load the same browser scripts in the same scope as the game. No DOM needed.
 const source = ['data.js', 'engine.js', 'anime.js']
   .map(name => fs.readFileSync(path.join(__dirname, '..', 'src', name), 'utf8'))
   .join('\n');
-const run = new Function('assert', '"use strict";\n' + source + '\n(' + tests.toString() + ')()');
+const run = new Function("assert","s",'"use strict";\n' + source + "\n(" + tests.toString() + ")()");
 run(assert);
+
 
 function tests() {
   function play(s, good) {
@@ -30,6 +32,7 @@ function tests() {
         finish(s, true, 'win');
         break;
       }
+
 
       const c = active(s)[0];
       if (!steady(c) && ready(c)) {
@@ -58,6 +61,7 @@ function tests() {
     return { ranks, moves };
   }
 
+
   for (const g of ['f', 'm']) {
     const start = initGame(7349, g);
     assert.equal(start.birth, 0);
@@ -74,17 +78,20 @@ function tests() {
     assert.equal(top.birth, 6);
     assert.deepEqual(play(top, false).ranks.slice(0, 3), ['B', 'E', 'F']);
 
+
     for (let seed = 1; seed <= 50; seed++) {
       const s = initGame(seed, g);
       for (let wave = 0; wave < 4; wave++) {
         board(s);
-        const faces = s.people.map(p => casting({ ...p, scene: s.seed }));
-        for (const key of ['shape', 'eye', 'hair', 'fringe', 'dye', 'iris']) {
-          assert.equal(new Set(faces.map(f => f[key])).size, faces.length, key);
+        const faces = s.people.map(p => p.cast);
+        assert.equal(new Set(faces).size, faces.length);
+        for (const p of s.people) {
+          assert.equal(p.name,castNames[p.cast]);
+          assert.ok(face(p).includes('studio-'+castIds[p.cast]));
         }
-        assert.deepEqual(faces[0], casting({ ...s.people[0], scene: s.seed }));
       }
     }
+
 
     let low = 0, high = 0;
     for (let seed = 1; seed <= 100000 && (low < 500 || high < 500); seed++) {
@@ -100,5 +107,5 @@ function tests() {
     assert.equal(low, 500);
     assert.equal(high, 500);
   }
-  console.log('OK — 攻略メモの固定ルート、逆転・転落計2,000件、顔の組み合わせ400一覧');
+  console.log('OK — 攻略メモの固定ルート、逆転・転落計2,000件、相談所の写真400一覧');
 }
