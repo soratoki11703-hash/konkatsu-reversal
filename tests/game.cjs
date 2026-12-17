@@ -88,6 +88,57 @@ function tests() {
   assert.deepEqual(history.tierHistory.map(e => e.tier), [0, 0, 1, 0]);
   assert.equal(history.peak, 1);
 
+  // The reward is set at the start of a date. An early promotion must not
+  // make later answers worth less than the same answers in reverse order.
+  function firstDate(start, turns = 3) {
+    const s = enroll(7349, 'f');
+    adjust(s, start * TIER_STEP, 'start');
+    board(s);
+    s.selected = [0, 1, 2];
+    meetings(s);
+    s.want = s.meet.slice();
+    sendReplies(s);
+    beginDate(s, active(s)[0].id, 0);
+    s.phase = 'talk';
+    if (turns === 4) s.date.cards.push({...s.date.cards[0]});
+    return s;
+  }
+  function turn(s, right = true) {
+    const d = s.date, card = d.cards[d.step], before = s.score;
+    answer(s, right ? card.aim : card.bad);
+    const {points} = d.feedback;
+    assert.equal(s.score - before, points);
+    answer(s, card.aim);
+    assert.equal(s.score - before, points, 'no points for a second tap');
+    proceed(s);
+    return points;
+  }
+  for (let rank = 0; rank <= MAX_TIER; rank++) {
+    const s = firstDate(rank);
+    const expected = rank < 3 ? [6, 7, 7] : rank === MAX_TIER ? [4, 3, 0] : [4, 5, 5];
+    assert.deepEqual(s.date.cards.map(() => turn(s)), expected);
+    assert.equal(s.phase, 'recap');
+    if (rank < 3) {
+      for (let miss = 0; miss < 3; miss++) {
+        const mixed = firstDate(rank);
+        mixed.date.cards.forEach((_, i) => turn(mixed, i !== miss));
+        assert.equal(tier(mixed), rank + 1, 'two hits earn a promotion');
+      }
+    }
+  }
+  const legacy = firstDate(0, 4);
+  assert.deepEqual([turn(legacy), turn(legacy), turn(legacy)], [3, 4, 4]);
+  assert.equal(legacy.phase, 'talk');
+  const resumed = JSON.parse(JSON.stringify(legacy));
+  assert.equal(turn(resumed), 4);
+  assert.equal(resumed.phase, 'recap');
+  afterDate(resumed);
+  beginDate(resumed, resumed.focus, 0);
+  assert.equal(resumed.date.cards.length, 3);
+  resumed.phase = 'talk';
+  const critical = resumed.date.cards.findIndex(t => t.kind === 'critical');
+  assert.deepEqual(resumed.date.cards.map(() => turn(resumed)), critical ? [6, 13, 7] : [12, 7, 7]);
+
   // Count one extra date if the minimum number has been met but affection is short.
   for (const [status, day, goal] of [['dating', 130, 45], ['steady', 170, 75]]) {
     const exclusive = status === 'steady' ? 4 : 0;
@@ -154,15 +205,23 @@ function tests() {
     assert.equal(start.photo, 0);
     const win = play(start, true);
     assert.equal(start.day, 78);
-    assert.equal(start.stats.hits, 28);
+    assert.equal(start.stats.dates, 7);
+    assert.equal(start.stats.turns, 21);
+    assert.equal(start.stats.hits, 21);
+    assert.deepEqual(win.ranks, ['D', 'B', 'A', 'S', 'S', 'S', 'S']);
     assert.deepEqual(win.moves, g === 'f'
-      ? ['1112', '1321', '2111', '2111', '2111', '2233', '2212']
-      : ['1223', '3122', '3122', '3132', '1331', '1112', '1112']);
+      ? ['211', '333', '211', '111', '331', '323', '322']
+      : ['321', '121', '312', '113', '221', '312', '111']);
     const loss = play(enroll(7349, g), false);
-    assert.deepEqual(loss.moves.slice(0, 2), g === 'f' ? ['3323', '2212'] : ['3331', '1213']);
+    assert.deepEqual(loss.moves.slice(0, 2), g === 'f' ? ['322', '112'] : ['232', '312']);
+    assert.deepEqual(loss.ranks.slice(0, 2), ['F', 'F']);
     const top = enroll(4, g);
     assert.equal(top.birth, 6);
-    assert.deepEqual(play(top, false).ranks.slice(0, 3), ['B', 'E', 'F']);
+    const fall = play(top, false);
+    assert.deepEqual(fall.moves.slice(0, 4), g === 'f'
+      ? ['133', '312', '323', '221']
+      : ['221', '312', '112', '222']);
+    assert.deepEqual(fall.ranks.slice(0, 4), ['A', 'D', 'E', 'F']);
 
     for (let seed = 1; seed <= 50; seed++) {
       const s = enroll(seed, g), seen = [];

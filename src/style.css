@@ -290,6 +290,17 @@ button.meetcard:disabled{opacity:.87}
 .yes .reaction b{color:#057568}
 .oops .reaction b{color:#bb304f}
 .reaction .speech{font-size:16px}
+.rank-progress{
+ display:flex;align-items:center;gap:clamp(5px,1.6vw,10px);padding:9px clamp(10px,3vw,20px);
+ background:#eee8fa;border-top:1px dashed #baa3b1;font-size:clamp(11px,3.2vw,14px);
+ font-weight:800;color:#514270;white-space:nowrap;font-variant-numeric:tabular-nums
+}
+.rank-track{flex:1;height:8px;border-radius:8px;background:#d6cbe9;overflow:hidden}
+.rank-track i{display:block;height:100%;background:linear-gradient(90deg,#8765bc,#de5799);border-radius:inherit}
+.rank-progress.promoted{color:#743d11;background:linear-gradient(110deg,#ffe892,#fff5ca);border-color:#d3a558}
+.promoted .rank-track{background:#eace97}
+.promoted .rank-track i{background:linear-gradient(90deg,#ef9930,#ee5c49)}
+.promoted span:first-child{animation:jump .38s ease-out}
 .reply+.actions{margin-top:16px}
 .reply+.actions .btn{width:100%}
 @keyframes jump{0%{transform:translateY(8px)}50%{transform:translateY(-4px)}}

@@ -23,7 +23,7 @@ function home(){
  <div class="hero-pair">${play('f','女性','pink')}<div class="heartdrop">${heart}<i class="spark sp1"></i><i class="spark sp2"></i></div>${play('m','男性','cyan')}</div>
  ${saved?key('resume','続きから　'+esc(saved.player.name)+'・'+saved.day+'日目 '+icon('next'),'resume'):''}
  ${btn('challenge','<span class="toggle"></span> Fティアからの下克上モード','playmode',false,'aria-pressed="'+challenge+'"')}
- <div class="about-time">${icon('time')} 1プレイ 約10〜15分　／　自動セーブ</div>
+ <div class="about-time">${icon('time')} 1プレイ 約10分　／　自動セーブ</div>
  </section>`;window.scrollTo(0,0)
 }
 
@@ -143,7 +143,7 @@ function hubView(){
 
 function places(){
  const c=current(s);
- return `<div class="slim">${title('DATE PLAN　／　'+(c.dates+1)+'回目',c.name+'さんとの予定','1回のデートで、4回の会話。活動日数を10日使います。')}
+ return `<div class="slim">${title('DATE PLAN　／　'+(c.dates+1)+'回目',c.name+'さんとの予定','1回のデートで会話は'+TALKS_PER_DATE+'問。活動日数を10日使います。')}
  ${guide(c.name+'さんは「'+venues[c.favorite][0]+'」が好きみたい。好みに合うと好意が4上がり、警戒が3下がりますよ。')}
  <div class="stack places">${venues.map(([n,,situation],i)=>btn('date/'+i,`<div class="grow"><b>${n}</b> ${i===c.favorite?badge('好み','rose'):''}<p>${situation}</p></div><span>${cash(cost(s,i))}</span> ${icon('next')}`,'sheet option',cost(s,i)>s.cash)).join('')}</div>
  <div class="backline">${btn('hub','← 予定に戻る','subtle')}</div></div>`
@@ -163,6 +163,17 @@ function dateIntro(){
  </article>
  ${action(key('talk','会話を始める '+icon('next')))}</div>`
 }
+function rankProgress(f){
+ const level=tier(s),left=pointsToNext(s),up=level>f.ti;
+ const label=level===MAX_TIER?'最高ランク S':RANK[level+1]+'まであと'+left+'pt';
+ const change=f.points?signed(f.points)+'pt':'';
+ return `<div class="rank-progress${up?' promoted':''}" role="status">
+  <span>${level===f.ti?'ランク '+RANK[level]:RANK[f.ti]+' → '+RANK[level]+(up?' UP!':' DOWN')}</span>
+  ${change?`<strong class="${f.points>0?'good':'bad'}">${change}</strong>`:''}
+  <span class="rank-track" aria-hidden="true"><i style="width:${100*(1-left/TIER_STEP)}%"></i></span>
+  <span>${label}</span>
+ </div>`
+}
 function talk(){
  let c=current(s),d=s.date,t=d.cards[d.step],f=d.feedback,mem=t.kind==='memory';
  let mood=f?f.hit?'joy':f.poor?'sad':'shy':feel(c);
@@ -172,7 +183,7 @@ function talk(){
   '今は具体的な提案が一番。次の行動をイメージできる言葉を。',
   '二人の距離を縮めたいみたい。あなたの好意をまっすぐ伝えて。'][t.aim];
  return `<div class="talk-wrap">
- <div class="talk-head"><div>${dateTitle(c)} <span>／ ${venues[d.v][0]}</span></div><div class="turns"><strong class="mono">TALK　${d.step+1}/4</strong>${seq(4).map(i=>`<i class="${d.hist[i]?d.hist[i].hit?'hit':d.hist[i].poor?'miss':'even':i===d.step?'now':''}"></i>`).join('')}</div></div>
+ <div class="talk-head"><div>${dateTitle(c)} <span>／ ${venues[d.v][0]}</span></div><div class="turns"><strong class="mono">TALK　${d.step+1}/${d.cards.length}</strong>${d.cards.map((_,i)=>`<i class="${d.hist[i]?d.hist[i].hit?'hit':d.hist[i].poor?'miss':'even':i===d.step?'now':''}"></i>`).join('')}</div></div>
  <div class="sheet arena">
  <div class="battleaside"><div class="portraitbox">${pic(c,'arena-pic '+(f?(f.hit?'bounce':f.poor?'shake':''):''),mood)}${expressionBubble(reaction)}<div class="nametag">${c.name} <small>${c.age}歳</small></div></div>
  <div class="grow"><div class="row dist">${btn('memo/'+c.id,styles[c.style][0]+'・'+ntraits[c.trait][0]+' ›','link')}${d.combo>1?badge(d.combo+' COMBO','sun'):''}</div>
@@ -182,10 +193,11 @@ function talk(){
  </div>
  ${f?`<section class="sheet reply ${f.hit?'yes':f.poor?'oops':''}">
  <div class="myline">あなた　「${t.vals[f.a+1]}」</div>
- <div class="reaction"><div class="row dist"><b>${f.result}</b>${f.ti!==tier(s)?badge(RANK[f.ti]+' → '+RANK[tier(s)]+' '+(tier(s)>f.ti?'UP':'DOWN'),'sun'):''}</div>
+ <div class="reaction"><b>${f.result}</b>
  <p class="speech">「${f.reply}」</p>
  <p class="why">${f.why}</p>${f.boons.length?'<div class="labels">'+f.boons.map(b=>badge(b)).join('')+'</div>':''}</div>
- </section>${action(key('next',d.step===3?'デートを振り返る '+icon('next'):'次の話へ '+icon('next')))}`:
+ ${rankProgress(f)}
+ </section>${action(key('next',d.step===d.cards.length-1?'デートを振り返る '+icon('next'):'次の話へ '+icon('next')))}`:
  `<div class="tactics"><span>どう返す？</span><div class="row">${btn('memo/'+c.id,'相手メモ','tinybtn')}${btn('hint',icon('tip')+'仲人に相談 '+d.hints,'tinybtn gold',d.hinted||!d.hints)}</div></div>
  ${d.hinted?`<p class="hint">こはる　${helpMsg}</p>`:''}
  <div class="choices">${t.order.map((a,i)=>btn('say/'+a,`<span class="chip">${i+1}</span><span>${t.vals[a+1]}</span>${icon('next')}`,'choice '+(d.hinted&&a===t.aim?'hinted':''))).join('')}</div>`}
@@ -194,9 +206,9 @@ function talk(){
 function recap(){
  let c=current(s),d=s.date,fail=c.status==='lost',go=steady(c)?proposeReady(c):ready(c);
  const message=fail?c.lost:go?steady(c)?'お二人の結婚の意思が固まったようですね。次はプロポーズです。':c.name+'さんも真剣交際を希望しています。ほかの方との仮交際を終えて、一人と向き合うか考えてみましょう。':c.guard>=50?'少し警戒しているようです。警戒が78以上のままデートを終えると交際終了です。次は仲人への相談も使ってみて。':c.heart<c.trust?'信頼を築けています。気持ちを聞きたそうなときは、好意も言葉にしてみてください。':'返事に迷ったら、相手のしぐさに注目しましょう。二人の希望も相手メモで見返せます。';
- return `<div class="slim">${title('DATE REPORT　／　'+c.dates+'回目',fail?'交際終了のお知らせ':d.hits===4?'二人の息がぴったり！':c.name+'さんとの振り返り')}
+ return `<div class="slim">${title('DATE REPORT　／　'+c.dates+'回目',fail?'交際終了のお知らせ':d.hits===d.cards.length?'二人の息がぴったり！':c.name+'さんとの振り返り')}
  <article class="sheet startdate">
- <div class="introprofile">${pic(c,'medium',fail?'sad':feel(c))}<div class="grow"><div class="row dist"><h3>会話成功　${d.hits} / 4</h3><div class="row">${rank(d.before)} → ${rank(tier(s))}</div></div>
+ <div class="introprofile">${pic(c,'medium',fail?'sad':feel(c))}<div class="grow"><div class="row dist"><h3>会話成功　${d.hits} / ${d.cards.length}</h3><div class="row">${rank(d.before)} → ${rank(tier(s))}</div></div>
  ${meters(c,[c.heart-d.base[0],c.trust-d.base[1],c.guard-d.base[2]])}</div></div>
  ${!fail?'<div class="requirements"><b>'+(steady(c)?'婚約':'真剣交際')+'の条件</b>'+req(c)+'</div>':''}
  </article>${guide(message)}
@@ -346,8 +358,10 @@ function showHelp(){
  ${castBook()}<h3>01　お見合いから婚約まで</h3><p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込みます。</p>
  ${relationshipSteps()}
  <h3>02　しぐさから気持ちを読む</h3>
- <p>デートは10日で4手。話題が同じでも、相手が求める返事は変わります。相手の横の吹き出しと、セリフの下のしぐさがヒント。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
- <p>2回目以降のデートでは前半に「勝負の一言」があり、ティアの基本点が2倍になります。「記憶の一言」は本音を聞いた日の後半に出ます。</p>
+ <p>デートは1回10日で${TALKS_PER_DATE}問。話題が同じでも、相手が求める返事は変わります。相手の横の吹き出しと、セリフの下のしぐさがヒント。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
+ <p>12ptで1ランク上がります。デート開始時がF〜Dなら成功で＋6pt、すれ違いで−4pt。C〜Sなら＋4pt、−5ptです。連続成功は2問目からさらに＋1pt。</p>
+ <p>同じ相手と2回目以降は1〜2問目に「勝負の一言」があり、基本点が2倍になります。本音を聞いた日は2〜3問目に「記憶の一言」が出ます。</p>
+ ${s?.date?.cards.length===4&&['intro','talk'].includes(s.phase)?'<p>保存していたデートは4問のまま、以前の配点で続けられます。次のデートから3問になります。</p>':''}
  <p>迷ったら「仲人に相談」で正解のヒント。「相手メモ」で聞いた本音を確認。警戒が78以上のままデートが終わると交際終了。40日間会えない相手ともお別れです。</p>
  <h3>03　一人を選び、二人の未来へ</h3>
  ${relationshipRules()}

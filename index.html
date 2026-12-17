@@ -297,6 +297,17 @@ button.meetcard:disabled{opacity:.87}
 .yes .reaction b{color:#057568}
 .oops .reaction b{color:#bb304f}
 .reaction .speech{font-size:16px}
+.rank-progress{
+ display:flex;align-items:center;gap:clamp(5px,1.6vw,10px);padding:9px clamp(10px,3vw,20px);
+ background:#eee8fa;border-top:1px dashed #baa3b1;font-size:clamp(11px,3.2vw,14px);
+ font-weight:800;color:#514270;white-space:nowrap;font-variant-numeric:tabular-nums
+}
+.rank-track{flex:1;height:8px;border-radius:8px;background:#d6cbe9;overflow:hidden}
+.rank-track i{display:block;height:100%;background:linear-gradient(90deg,#8765bc,#de5799);border-radius:inherit}
+.rank-progress.promoted{color:#743d11;background:linear-gradient(110deg,#ffe892,#fff5ca);border-color:#d3a558}
+.promoted .rank-track{background:#eace97}
+.promoted .rank-track i{background:linear-gradient(90deg,#ef9930,#ee5c49)}
+.promoted span:first-child{animation:jump .38s ease-out}
 .reply+.actions{margin-top:16px}
 .reply+.actions .btn{width:100%}
 @keyframes jump{0%{transform:translateY(8px)}50%{transform:translateY(-4px)}}
@@ -1349,7 +1360,7 @@ function shuffle(rng,arr){
  const a=arr.slice();for(let i=a.length-1;i;i--){let j=int(rng,0,i);[a[i],a[j]]=[a[j],a[i]]}return a
 }
 const seq=n=>Array.from({length:n},(_,i)=>i);
-const TIER_STEP=12, MAX_TIER=RANK.length-1;
+const TIER_STEP=12, MAX_TIER=RANK.length-1, TALKS_PER_DATE=3;
 const tier=s=>Math.min(MAX_TIER,Math.floor(s.score/TIER_STEP));
 const pointsToNext=s=>tier(s)===MAX_TIER?0:TIER_STEP-s.score%TIER_STEP;
 const female=s=>s.player.g==='f';
@@ -1525,13 +1536,16 @@ function nextDeck(s,group,rng,recent){
  return row
 }
 function dealConversation(s,c,rng,fresh){
- const memTurn=fresh>=0?int(rng,2,3):-1,crisis=c.dates>0?int(rng,0,1):-1;
- const pool=steady(c)?['life','tension','life','life']:['casual','casual','tension','casual'];
+ // A shared middle slot must never let a memory erase the high-stakes question.
+ let crisis=-1,memTurn=-1;
+ if(c.dates&&fresh>=0)[crisis,memTurn]=pick(rng,[[0,1],[0,2],[1,2]]);
+ else if(c.dates)crisis=int(rng,0,1);
+ else if(fresh>=0)memTurn=int(rng,1,2);
  const previous=s.date?.cards||[],recent=new Set(previous.map(t=>t.vals[0]));
  const usedCues=new Set([previous.at(-1)?.cue]);
  const cards=[],topics=[];
- for(let i=0;i<4;i++){
-  const special=i===memTurn,group=pool[i];
+ for(let i=0;i<TALKS_PER_DATE;i++){
+  const special=i===memTurn,group=!topics.length?'tension':steady(c)?'life':'casual';
   if(!special)topics.push({kind:group,vals:nextDeck(s,group,rng,recent)});
   const favType=styles[c.style][1],other=pick(rng,c.mood);
   let aim=special?c.mem[fresh]:rng()<(c.tempo/10+.16)?favType:other;
@@ -1542,8 +1556,7 @@ function dealConversation(s,c,rng,fresh){
   usedCues.add(clue);
   cards.push({aim,bad,order,cue:clue,num:int(rng,0,119)})
  }
- // Every regular question has one answer per intent. Vary their order independently
- // of the intents, so replaying a seeded route keeps its original button sequence.
+ // Shuffle topics separately from the gestures and the three answer positions.
  const prompts=shuffle(rng,topics);
  return cards.map((card,i)=>{
   if(i===memTurn)return {...card,kind:'memory',vals:[memories[fresh][1],...memories[fresh][2]]};
@@ -1582,7 +1595,12 @@ function answer(s,a){
  let poor=!hit&&(mem||a===t.bad||repeat||t.kind==='critical');
  const wasCombo=d.combo, crit=t.kind==='critical', hint=d.hinted;
  d.combo=hit?d.combo+1:0;
- let h=0,b=0,g=0,boons=[],effect=hit?3:poor?-5:0;
+ // Finish a date saved before the pace update with its original four-turn rules.
+ const legacy=d.cards.length===4,last=d.step===d.cards.length-1;
+ // Lock the catch-up rate at date start so question order can't change it.
+ const catchUp=!legacy&&d.before<RANK.indexOf('C');
+ const gain=legacy?3:catchUp?6:4, loss=catchUp?4:5;
+ let h=0,b=0,g=0,boons=[],effect=hit?gain:poor?-loss:0;
  let result,reply,why;
  if(!mem)st.types[a]++;
  if(mem){
@@ -1602,11 +1620,12 @@ function answer(s,a){
    h=1;b=1;g=2;result='少し距離が縮んだ';reply=lukewarm[t.num%lukewarm.length];
    why=['もう少し共感を示せば、さらに心を開いてくれそう。','具体的な提案があれば、もっと話が弾みそう。','好意を言葉にできれば、もう一歩近づけそう。'][t.aim]
  }
+ if(hit&&!legacy){h+=3;b+=3;g-=4}
  if(crit){h+=hit?3:-3;b+=hit?3:-3;g+=hit?-2:5;effect*=2;boons.push('勝負どころ')}
  if(hit&&p.skill===3&&previous?.poor){h+=3;b+=3;boons.push('逆境に強い')}
  if(hit&&p.skill===6&&c.dates>=2){b+=2;boons.push('大器晩成')}
- if(hit&&p.skill===7&&d.step===3){h+=3;b+=3;boons.push('勝負強い')}
- if(d.step===3&&p.skill===4){g-=5;boons.push('切り替え上手')}
+ if(hit&&p.skill===7&&last){h+=3;b+=3;boons.push('勝負強い')}
+ if(last&&p.skill===4){g-=5;boons.push('切り替え上手')}
  if(poor&&p.quirk===0&&c.dates===0&&!d.step){g+=4;boons.push('初対面は緊張')}
  if(repeat&&((a===2&&p.quirk===1)||(a===1&&p.quirk===2)||(a===0&&p.quirk===3))){
   if(a===2)g+=4;if(a===1)b-=3;if(a===0)h-=3;boons.push(quirks[p.quirk][0])
@@ -1627,12 +1646,12 @@ function answer(s,a){
  // Uncertainty is recoverable. A mismatch at the edge is never an instant exit.
  if(h>1&&c.heart>=66)h=Math.ceil(h*.55);
  if(b>1&&c.trust>=66)b=Math.ceil(b*.55);
- const old=[c.heart,c.trust,c.guard],ti=tier(s);
+ const old=[c.heart,c.trust,c.guard],ti=tier(s),oldScore=s.score;
  c.heart=cap(c.heart+h);c.trust=cap(c.trust+b);c.guard=cap(c.guard+g);
  adjust(s,effect,'会話 '+(d.step+1)+'手目');
  const delta=[c.heart-old[0],c.trust-old[1],c.guard-old[2]];
  st.turns++;st.hits+=+hit;st.wrong+=+poor;st.combo=Math.max(st.combo,d.combo);
- d.feedback={a,mem,hit,poor,result,reply,why,boons,delta,ti,hint};
+ d.feedback={a,mem,hit,poor,result,reply,why,boons,delta,ti,hint,points:s.score-oldScore};
  d.hist.push({...d.feedback});
  if(crit||mem){
    s.lastMoment={day:s.day,who:c.name,hit,question:t.vals[0],reply:t.vals[a+1],why}
@@ -1643,7 +1662,7 @@ function answer(s,a){
 function proceed(s){
  const d=s.date,c=current(s);
  if(!d.feedback)return;
- if(++d.step<4){d.hinted=false;d.feedback=null;return}
+ if(++d.step<d.cards.length){d.hinted=false;d.feedback=null;return}
  c.dates++;if(steady(c))c.exclusive++;
  d.drop=[];d.hits=d.hist.filter(x=>x.hit).length;
  if(c.guard>=78||(c.heart<=4&&c.trust<=8&&c.dates>=2)){
@@ -1925,7 +1944,7 @@ function home(){
  <div class="hero-pair">${play('f','女性','pink')}<div class="heartdrop">${heart}<i class="spark sp1"></i><i class="spark sp2"></i></div>${play('m','男性','cyan')}</div>
  ${saved?key('resume','続きから　'+esc(saved.player.name)+'・'+saved.day+'日目 '+icon('next'),'resume'):''}
  ${btn('challenge','<span class="toggle"></span> Fティアからの下克上モード','playmode',false,'aria-pressed="'+challenge+'"')}
- <div class="about-time">${icon('time')} 1プレイ 約10〜15分　／　自動セーブ</div>
+ <div class="about-time">${icon('time')} 1プレイ 約10分　／　自動セーブ</div>
  </section>`;window.scrollTo(0,0)
 }
 
@@ -2045,7 +2064,7 @@ function hubView(){
 
 function places(){
  const c=current(s);
- return `<div class="slim">${title('DATE PLAN　／　'+(c.dates+1)+'回目',c.name+'さんとの予定','1回のデートで、4回の会話。活動日数を10日使います。')}
+ return `<div class="slim">${title('DATE PLAN　／　'+(c.dates+1)+'回目',c.name+'さんとの予定','1回のデートで会話は'+TALKS_PER_DATE+'問。活動日数を10日使います。')}
  ${guide(c.name+'さんは「'+venues[c.favorite][0]+'」が好きみたい。好みに合うと好意が4上がり、警戒が3下がりますよ。')}
  <div class="stack places">${venues.map(([n,,situation],i)=>btn('date/'+i,`<div class="grow"><b>${n}</b> ${i===c.favorite?badge('好み','rose'):''}<p>${situation}</p></div><span>${cash(cost(s,i))}</span> ${icon('next')}`,'sheet option',cost(s,i)>s.cash)).join('')}</div>
  <div class="backline">${btn('hub','← 予定に戻る','subtle')}</div></div>`
@@ -2065,6 +2084,17 @@ function dateIntro(){
  </article>
  ${action(key('talk','会話を始める '+icon('next')))}</div>`
 }
+function rankProgress(f){
+ const level=tier(s),left=pointsToNext(s),up=level>f.ti;
+ const label=level===MAX_TIER?'最高ランク S':RANK[level+1]+'まであと'+left+'pt';
+ const change=f.points?signed(f.points)+'pt':'';
+ return `<div class="rank-progress${up?' promoted':''}" role="status">
+  <span>${level===f.ti?'ランク '+RANK[level]:RANK[f.ti]+' → '+RANK[level]+(up?' UP!':' DOWN')}</span>
+  ${change?`<strong class="${f.points>0?'good':'bad'}">${change}</strong>`:''}
+  <span class="rank-track" aria-hidden="true"><i style="width:${100*(1-left/TIER_STEP)}%"></i></span>
+  <span>${label}</span>
+ </div>`
+}
 function talk(){
  let c=current(s),d=s.date,t=d.cards[d.step],f=d.feedback,mem=t.kind==='memory';
  let mood=f?f.hit?'joy':f.poor?'sad':'shy':feel(c);
@@ -2074,7 +2104,7 @@ function talk(){
   '今は具体的な提案が一番。次の行動をイメージできる言葉を。',
   '二人の距離を縮めたいみたい。あなたの好意をまっすぐ伝えて。'][t.aim];
  return `<div class="talk-wrap">
- <div class="talk-head"><div>${dateTitle(c)} <span>／ ${venues[d.v][0]}</span></div><div class="turns"><strong class="mono">TALK　${d.step+1}/4</strong>${seq(4).map(i=>`<i class="${d.hist[i]?d.hist[i].hit?'hit':d.hist[i].poor?'miss':'even':i===d.step?'now':''}"></i>`).join('')}</div></div>
+ <div class="talk-head"><div>${dateTitle(c)} <span>／ ${venues[d.v][0]}</span></div><div class="turns"><strong class="mono">TALK　${d.step+1}/${d.cards.length}</strong>${d.cards.map((_,i)=>`<i class="${d.hist[i]?d.hist[i].hit?'hit':d.hist[i].poor?'miss':'even':i===d.step?'now':''}"></i>`).join('')}</div></div>
  <div class="sheet arena">
  <div class="battleaside"><div class="portraitbox">${pic(c,'arena-pic '+(f?(f.hit?'bounce':f.poor?'shake':''):''),mood)}${expressionBubble(reaction)}<div class="nametag">${c.name} <small>${c.age}歳</small></div></div>
  <div class="grow"><div class="row dist">${btn('memo/'+c.id,styles[c.style][0]+'・'+ntraits[c.trait][0]+' ›','link')}${d.combo>1?badge(d.combo+' COMBO','sun'):''}</div>
@@ -2084,10 +2114,11 @@ function talk(){
  </div>
  ${f?`<section class="sheet reply ${f.hit?'yes':f.poor?'oops':''}">
  <div class="myline">あなた　「${t.vals[f.a+1]}」</div>
- <div class="reaction"><div class="row dist"><b>${f.result}</b>${f.ti!==tier(s)?badge(RANK[f.ti]+' → '+RANK[tier(s)]+' '+(tier(s)>f.ti?'UP':'DOWN'),'sun'):''}</div>
+ <div class="reaction"><b>${f.result}</b>
  <p class="speech">「${f.reply}」</p>
  <p class="why">${f.why}</p>${f.boons.length?'<div class="labels">'+f.boons.map(b=>badge(b)).join('')+'</div>':''}</div>
- </section>${action(key('next',d.step===3?'デートを振り返る '+icon('next'):'次の話へ '+icon('next')))}`:
+ ${rankProgress(f)}
+ </section>${action(key('next',d.step===d.cards.length-1?'デートを振り返る '+icon('next'):'次の話へ '+icon('next')))}`:
  `<div class="tactics"><span>どう返す？</span><div class="row">${btn('memo/'+c.id,'相手メモ','tinybtn')}${btn('hint',icon('tip')+'仲人に相談 '+d.hints,'tinybtn gold',d.hinted||!d.hints)}</div></div>
  ${d.hinted?`<p class="hint">こはる　${helpMsg}</p>`:''}
  <div class="choices">${t.order.map((a,i)=>btn('say/'+a,`<span class="chip">${i+1}</span><span>${t.vals[a+1]}</span>${icon('next')}`,'choice '+(d.hinted&&a===t.aim?'hinted':''))).join('')}</div>`}
@@ -2096,9 +2127,9 @@ function talk(){
 function recap(){
  let c=current(s),d=s.date,fail=c.status==='lost',go=steady(c)?proposeReady(c):ready(c);
  const message=fail?c.lost:go?steady(c)?'お二人の結婚の意思が固まったようですね。次はプロポーズです。':c.name+'さんも真剣交際を希望しています。ほかの方との仮交際を終えて、一人と向き合うか考えてみましょう。':c.guard>=50?'少し警戒しているようです。警戒が78以上のままデートを終えると交際終了です。次は仲人への相談も使ってみて。':c.heart<c.trust?'信頼を築けています。気持ちを聞きたそうなときは、好意も言葉にしてみてください。':'返事に迷ったら、相手のしぐさに注目しましょう。二人の希望も相手メモで見返せます。';
- return `<div class="slim">${title('DATE REPORT　／　'+c.dates+'回目',fail?'交際終了のお知らせ':d.hits===4?'二人の息がぴったり！':c.name+'さんとの振り返り')}
+ return `<div class="slim">${title('DATE REPORT　／　'+c.dates+'回目',fail?'交際終了のお知らせ':d.hits===d.cards.length?'二人の息がぴったり！':c.name+'さんとの振り返り')}
  <article class="sheet startdate">
- <div class="introprofile">${pic(c,'medium',fail?'sad':feel(c))}<div class="grow"><div class="row dist"><h3>会話成功　${d.hits} / 4</h3><div class="row">${rank(d.before)} → ${rank(tier(s))}</div></div>
+ <div class="introprofile">${pic(c,'medium',fail?'sad':feel(c))}<div class="grow"><div class="row dist"><h3>会話成功　${d.hits} / ${d.cards.length}</h3><div class="row">${rank(d.before)} → ${rank(tier(s))}</div></div>
  ${meters(c,[c.heart-d.base[0],c.trust-d.base[1],c.guard-d.base[2]])}</div></div>
  ${!fail?'<div class="requirements"><b>'+(steady(c)?'婚約':'真剣交際')+'の条件</b>'+req(c)+'</div>':''}
  </article>${guide(message)}
@@ -2248,8 +2279,10 @@ function showHelp(){
  ${castBook()}<h3>01　お見合いから婚約まで</h3><p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込みます。</p>
  ${relationshipSteps()}
  <h3>02　しぐさから気持ちを読む</h3>
- <p>デートは10日で4手。話題が同じでも、相手が求める返事は変わります。相手の横の吹き出しと、セリフの下のしぐさがヒント。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
- <p>2回目以降のデートでは前半に「勝負の一言」があり、ティアの基本点が2倍になります。「記憶の一言」は本音を聞いた日の後半に出ます。</p>
+ <p>デートは1回10日で${TALKS_PER_DATE}問。話題が同じでも、相手が求める返事は変わります。相手の横の吹き出しと、セリフの下のしぐさがヒント。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
+ <p>12ptで1ランク上がります。デート開始時がF〜Dなら成功で＋6pt、すれ違いで−4pt。C〜Sなら＋4pt、−5ptです。連続成功は2問目からさらに＋1pt。</p>
+ <p>同じ相手と2回目以降は1〜2問目に「勝負の一言」があり、基本点が2倍になります。本音を聞いた日は2〜3問目に「記憶の一言」が出ます。</p>
+ ${s?.date?.cards.length===4&&['intro','talk'].includes(s.phase)?'<p>保存していたデートは4問のまま、以前の配点で続けられます。次のデートから3問になります。</p>':''}
  <p>迷ったら「仲人に相談」で正解のヒント。「相手メモ」で聞いた本音を確認。警戒が78以上のままデートが終わると交際終了。40日間会えない相手ともお別れです。</p>
  <h3>03　一人を選び、二人の未来へ</h3>
  ${relationshipRules()}

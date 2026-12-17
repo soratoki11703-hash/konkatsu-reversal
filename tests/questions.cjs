@@ -78,8 +78,9 @@ function tests() {
   }
   assert.equal(lines.size, 70);
 
-  const topicOrders = new Set();
-  const positions = [0, 0, 0], turnPositions = seq(4).map(() => [0, 0, 0]);
+  assert.equal(TALKS_PER_DATE, 3);
+  const topicOrders = new Set(), specialTurns = new Set();
+  const positions = [0, 0, 0], turnPositions = seq(TALKS_PER_DATE).map(() => [0, 0, 0]);
   const afterButton = seq(3).map(() => [0, 0, 0]);
   const intents = [0, 0, 0];
   const tensionQuestions = new Set(tension.map(row => row[0]));
@@ -98,14 +99,22 @@ function tests() {
         beginDate(s, c.id, 0);
         assert.equal(s.phase, 'intro');
         const { cards, fresh } = s.date;
-        assert.equal(cards.length, 4);
-        assert.equal(new Set([...previous, ...cards].map(t => t.vals[0])).size, previous.length + 4);
-        assert.equal(new Set(cards.map(t => t.cue)).size, 4);
+        assert.equal(cards.length, TALKS_PER_DATE);
+        assert.equal(new Set([...previous, ...cards].map(t => t.vals[0])).size, previous.length + cards.length);
+        assert.equal(new Set(cards.map(t => t.cue)).size, cards.length);
         assert.notEqual(previous.at(-1)?.cue, cards[0].cue);
+        // A tension question may also carry the critical badge. Identify it by its text.
+        assert.equal(cards.filter(t => tensionQuestions.has(t.vals[0])).length, 1);
         assert.equal(cards.filter(t => t.kind === 'critical').length, date ? 1 : 0);
         assert.equal(cards.filter(t => t.kind === 'memory').length, fresh < 0 ? 0 : 1);
-        if (date) assert.ok(cards.findIndex(t => t.kind === 'critical') < 2);
-        if (fresh >= 0) assert.ok(cards.findIndex(t => t.kind === 'memory') >= 2);
+        const critical = cards.findIndex(t => t.kind === 'critical') + 1;
+        const memory = cards.findIndex(t => t.kind === 'memory') + 1;
+        if (date) assert.ok(critical <= 2);
+        if (fresh >= 0) assert.ok(memory >= 2);
+        if (critical && memory) {
+          assert.ok(critical < memory);
+          specialTurns.add(critical + '→' + memory);
+        }
         const memo = new Map(c.clues.map(i => [memories[i][0], visibleWish(c, i)]));
         s.phase = 'talk';
         let sequence = '';
@@ -137,7 +146,7 @@ function tests() {
         if (s.phase === 'propose' && date < 16) hub(s);
       }
       assert.equal(s.phase, 'propose');
-      assert.equal(s.stats.hits, 68);
+      assert.equal(s.stats.hits, 17 * TALKS_PER_DATE);
       assert.equal(s.stats.mem, 6);
       assert.deepEqual(c.clues.slice(0, 2).sort(), [0, 1]);
       assert.deepEqual(c.clues.slice(2).sort(), [2, 3, 4, 5]);
@@ -155,8 +164,9 @@ function tests() {
   }
   assert.equal(designs.size, faces.size);
   assert.equal(topicOrders.size, 2 * 24);
-  assert.equal(tensionTurns.size, 4);
-  assert.equal(sequences.size, 3 ** 4);
+  assert.deepEqual(specialTurns, new Set(['1→2', '1→3', '2→3']));
+  assert.equal(tensionTurns.size, TALKS_PER_DATE);
+  assert.equal(sequences.size, 3 ** TALKS_PER_DATE);
   // An even marginal distribution alone would also accept a repeating 1-2-3 cycle.
   for (const counts of [...turnPositions, ...afterButton, intents]) {
     const total = counts.reduce((a, b) => a + b);
@@ -181,6 +191,7 @@ function tests() {
   }
   assert.deepEqual(restored.date, s.date);
   console.log('OK — しぐさ54種、表情19種、通常の返答70種（1,080通り）');
-  console.log('OK — 男女各1,000件、34,000デート、136,000問。正解位置 1/2/3 = ' + positions.join('/'));
+  console.log('OK — 毎回緊張の設問が1問、勝負と記憶の出題順は全3通り');
+  console.log('OK — 男女各1,000件、34,000デート、102,000問。正解位置 1/2/3 = ' + positions.join('/'));
   console.log('直前の正解位置ごとに次の位置を集計', afterButton);
 }

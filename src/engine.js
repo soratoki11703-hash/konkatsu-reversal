@@ -11,7 +11,7 @@ function shuffle(rng,arr){
  const a=arr.slice();for(let i=a.length-1;i;i--){let j=int(rng,0,i);[a[i],a[j]]=[a[j],a[i]]}return a
 }
 const seq=n=>Array.from({length:n},(_,i)=>i);
-const TIER_STEP=12, MAX_TIER=RANK.length-1;
+const TIER_STEP=12, MAX_TIER=RANK.length-1, TALKS_PER_DATE=3;
 const tier=s=>Math.min(MAX_TIER,Math.floor(s.score/TIER_STEP));
 const pointsToNext=s=>tier(s)===MAX_TIER?0:TIER_STEP-s.score%TIER_STEP;
 const female=s=>s.player.g==='f';
@@ -187,13 +187,16 @@ function nextDeck(s,group,rng,recent){
  return row
 }
 function dealConversation(s,c,rng,fresh){
- const memTurn=fresh>=0?int(rng,2,3):-1,crisis=c.dates>0?int(rng,0,1):-1;
- const pool=steady(c)?['life','tension','life','life']:['casual','casual','tension','casual'];
+ // A shared middle slot must never let a memory erase the high-stakes question.
+ let crisis=-1,memTurn=-1;
+ if(c.dates&&fresh>=0)[crisis,memTurn]=pick(rng,[[0,1],[0,2],[1,2]]);
+ else if(c.dates)crisis=int(rng,0,1);
+ else if(fresh>=0)memTurn=int(rng,1,2);
  const previous=s.date?.cards||[],recent=new Set(previous.map(t=>t.vals[0]));
  const usedCues=new Set([previous.at(-1)?.cue]);
  const cards=[],topics=[];
- for(let i=0;i<4;i++){
-  const special=i===memTurn,group=pool[i];
+ for(let i=0;i<TALKS_PER_DATE;i++){
+  const special=i===memTurn,group=!topics.length?'tension':steady(c)?'life':'casual';
   if(!special)topics.push({kind:group,vals:nextDeck(s,group,rng,recent)});
   const favType=styles[c.style][1],other=pick(rng,c.mood);
   let aim=special?c.mem[fresh]:rng()<(c.tempo/10+.16)?favType:other;
@@ -204,8 +207,7 @@ function dealConversation(s,c,rng,fresh){
   usedCues.add(clue);
   cards.push({aim,bad,order,cue:clue,num:int(rng,0,119)})
  }
- // Every regular question has one answer per intent. Vary their order independently
- // of the intents, so replaying a seeded route keeps its original button sequence.
+ // Shuffle topics separately from the gestures and the three answer positions.
  const prompts=shuffle(rng,topics);
  return cards.map((card,i)=>{
   if(i===memTurn)return {...card,kind:'memory',vals:[memories[fresh][1],...memories[fresh][2]]};
@@ -244,7 +246,12 @@ function answer(s,a){
  let poor=!hit&&(mem||a===t.bad||repeat||t.kind==='critical');
  const wasCombo=d.combo, crit=t.kind==='critical', hint=d.hinted;
  d.combo=hit?d.combo+1:0;
- let h=0,b=0,g=0,boons=[],effect=hit?3:poor?-5:0;
+ // Finish a date saved before the pace update with its original four-turn rules.
+ const legacy=d.cards.length===4,last=d.step===d.cards.length-1;
+ // Lock the catch-up rate at date start so question order can't change it.
+ const catchUp=!legacy&&d.before<RANK.indexOf('C');
+ const gain=legacy?3:catchUp?6:4, loss=catchUp?4:5;
+ let h=0,b=0,g=0,boons=[],effect=hit?gain:poor?-loss:0;
  let result,reply,why;
  if(!mem)st.types[a]++;
  if(mem){
@@ -264,11 +271,12 @@ function answer(s,a){
    h=1;b=1;g=2;result='少し距離が縮んだ';reply=lukewarm[t.num%lukewarm.length];
    why=['もう少し共感を示せば、さらに心を開いてくれそう。','具体的な提案があれば、もっと話が弾みそう。','好意を言葉にできれば、もう一歩近づけそう。'][t.aim]
  }
+ if(hit&&!legacy){h+=3;b+=3;g-=4}
  if(crit){h+=hit?3:-3;b+=hit?3:-3;g+=hit?-2:5;effect*=2;boons.push('勝負どころ')}
  if(hit&&p.skill===3&&previous?.poor){h+=3;b+=3;boons.push('逆境に強い')}
  if(hit&&p.skill===6&&c.dates>=2){b+=2;boons.push('大器晩成')}
- if(hit&&p.skill===7&&d.step===3){h+=3;b+=3;boons.push('勝負強い')}
- if(d.step===3&&p.skill===4){g-=5;boons.push('切り替え上手')}
+ if(hit&&p.skill===7&&last){h+=3;b+=3;boons.push('勝負強い')}
+ if(last&&p.skill===4){g-=5;boons.push('切り替え上手')}
  if(poor&&p.quirk===0&&c.dates===0&&!d.step){g+=4;boons.push('初対面は緊張')}
  if(repeat&&((a===2&&p.quirk===1)||(a===1&&p.quirk===2)||(a===0&&p.quirk===3))){
   if(a===2)g+=4;if(a===1)b-=3;if(a===0)h-=3;boons.push(quirks[p.quirk][0])
@@ -289,12 +297,12 @@ function answer(s,a){
  // Uncertainty is recoverable. A mismatch at the edge is never an instant exit.
  if(h>1&&c.heart>=66)h=Math.ceil(h*.55);
  if(b>1&&c.trust>=66)b=Math.ceil(b*.55);
- const old=[c.heart,c.trust,c.guard],ti=tier(s);
+ const old=[c.heart,c.trust,c.guard],ti=tier(s),oldScore=s.score;
  c.heart=cap(c.heart+h);c.trust=cap(c.trust+b);c.guard=cap(c.guard+g);
  adjust(s,effect,'会話 '+(d.step+1)+'手目');
  const delta=[c.heart-old[0],c.trust-old[1],c.guard-old[2]];
  st.turns++;st.hits+=+hit;st.wrong+=+poor;st.combo=Math.max(st.combo,d.combo);
- d.feedback={a,mem,hit,poor,result,reply,why,boons,delta,ti,hint};
+ d.feedback={a,mem,hit,poor,result,reply,why,boons,delta,ti,hint,points:s.score-oldScore};
  d.hist.push({...d.feedback});
  if(crit||mem){
    s.lastMoment={day:s.day,who:c.name,hit,question:t.vals[0],reply:t.vals[a+1],why}
@@ -305,7 +313,7 @@ function answer(s,a){
 function proceed(s){
  const d=s.date,c=current(s);
  if(!d.feedback)return;
- if(++d.step<4){d.hinted=false;d.feedback=null;return}
+ if(++d.step<d.cards.length){d.hinted=false;d.feedback=null;return}
  c.dates++;if(steady(c))c.exclusive++;
  d.drop=[];d.hits=d.hist.filter(x=>x.hit).length;
  if(c.guard>=78||(c.heart<=4&&c.trust<=8&&c.dates>=2)){
