@@ -41,7 +41,7 @@ function initGame(seed,g,challenge=false){
  let s={v:1,seed,challenge,player,birth,photo,score:photo*TIER_STEP+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
  tierHistory:[{day:1,tier:birth,title:'運命ガチャ'}],introduced:0,
  wave:0,people:[],phase:'drawn',focus:-1,selected:[],meet:[],want:[],steadyCount:0,autoDates:false,
- stats:{met:0,dated:0,dates:0,autoDates:0,turns:0,hits:0,wrong:0,missRow:0,combo:0,hints:0,types:[0,0,0],mem:0,attempts:0,loss:0},
+ stats:{met:0,dated:0,dates:0,autoDates:0,turns:0,hits:0,wrong:0,missRow:0,combo:0,hints:0,types:[0,0,0,0,0],mem:0,attempts:0,loss:0},
  events:[],bag:{},notice:'',plan:0,ring:0,review:false};
 
  return s
@@ -211,6 +211,8 @@ function nextDeck(s,group,rng,recent){
  recent.add(row[0]);
  return row
 }
+// Keep the two speakers separate, including when resuming a saved conversation.
+const spoken=(text,gender)=>gender==='m'?text.replaceAll('私','僕'):text;
 function dealConversation(s,c,rng,fresh){
  // A shared middle slot must never let a memory erase the high-stakes question.
  let crisis=-1,memTurn=-1;
@@ -219,26 +221,39 @@ function dealConversation(s,c,rng,fresh){
  else if(fresh>=0)memTurn=int(rng,1,2);
  const previous=s.date?.cards||[],recent=new Set(previous.map(t=>t.vals[0]));
  const usedCues=new Set([previous.at(-1)?.cue]);
- const cards=[],topics=[];
- for(let i=0;i<TALKS_PER_DATE;i++){
-  const special=i===memTurn,group=!topics.length?'tension':steady(c)?'life':'casual';
-  if(!special)topics.push({kind:group,vals:nextDeck(s,group,rng,recent)});
-  const favType=styles[c.style][1],other=pick(rng,c.mood);
-  let aim=special?c.mem[fresh]:rng()<(c.tempo/10+.16)?favType:other;
-  if(!special&&i>=2&&cards[i-1].aim===aim&&cards[i-2].aim===aim)aim=(aim+int(rng,1,2))%3;
-  const bad=(aim+1+int(rng,0,1))%3;
-  const order=shuffle(rng,[0,1,2]);
-  const clue=special?'前に「'+memories[fresh][0]+'」について話したことを思い出そう。':pick(rng,cue[aim].filter(text=>!usedCues.has(text)));
-  usedCues.add(clue);
-  cards.push({aim,bad,order,cue:clue,num:int(rng,0,119)})
- }
- // Shuffle topics separately from the gestures and the three answer positions.
+ const topics=seq(TALKS_PER_DATE-Number(memTurn>=0)).map(i=>{
+  const group=i===0?'tension':steady(c)?'life':'casual';
+  return {group,row:nextDeck(s,group,rng,recent)}
+ });
  const prompts=shuffle(rng,topics);
- return cards.map((card,i)=>{
-  if(i===memTurn)return {...card,kind:'memory',vals:[memories[fresh][1],...memories[fresh][2]]};
-  const {kind,vals}=prompts.pop();
-  return {...card,kind:i===crisis?'critical':kind,vals}
- })
+ const cards=[];
+ for(const i of seq(TALKS_PER_DATE)){
+  const num=int(rng,0,119);
+  if(i===memTurn){
+   const [topic,question,choices]=memories[fresh],aim=c.mem[fresh];
+   cards.push({kind:'memory',num,aim,bad:(aim+1)%3,order:shuffle(rng,seq(4)),
+    cue:'「'+topic+'」の話、覚えてる？　前に聞いた本音は相手メモで確認できます。',
+    vals:[question,...choices,'この前話したときと、今も同じ気持ち？']});
+   continue
+  }
+  const {group,row}=prompts.pop(),sensitive=group==='tension';
+  const weights=[0,1,2,3,4,styles[c.style][1]];
+  if(sensitive)weights.push(0,3,4);
+  if(c.guard>35||c.trait===6&&c.dates<2)weights.push(3,0);
+  if(c.trust>50)weights.push(4);
+  if(c.heart>40&&c.guard<25)weights.push(2);
+  // The cue determines the preferred answer. No random roll decides a penalty.
+  const aim=pick(rng,weights.filter(a=>i<2||cards.some(t=>t.kind==='memory'||t.aim!==a)));
+  const flirt=aim===3&&!sensitive&&c.dates>0&&c.heart>=35&&c.guard<30;
+  const gestures=aim===3?(flirt?cue[3].slice(6):cue[3].slice(0,6)):cue[aim];
+  const clue=pick(rng,gestures.filter(text=>!usedCues.has(text)));
+  usedCues.add(clue);
+  const also=(sensitive?[4,4,4,0,0]:[3,0,1,4,2])[aim],bad=[1,2,3,2,1][aim];
+  const vals=[spoken(row[0],c.g),...row.slice(1,6).map(text=>spoken(text,s.player.g))];
+  cards.push({kind:i===crisis?'critical':group,vals,lines:row.slice(6).map(text=>spoken(text,c.g)),
+   aim,also,bad,flirt,num,cue:clue,order:shuffle(rng,seq(5))})
+ }
+ return cards
 }
 function beginDate(s,id,v){
  const c=byId(s,id),fee=cost(s,v);
@@ -264,32 +279,90 @@ function askHint(s){
  const d=s.date;
  if(!d.hinted&&d.hints>0&&!d.feedback){s.stats.hints++;d.hints--;d.hinted=true}
 }
+const isPraise=text=>/素敵|すてき|似合|見とれ|魅力|表情|笑顔|その顔|可愛|かわいい|きれい|ところ、好き|そこ、好き|優しい顔/.test(text);
+// Both the intention and the actual words matter. A pause is welcome when
+// someone asks for room, but can sound like a goodbye when they want closeness.
+function reactionTo(t,a,hit,poor,combo,previous){
+ const thoughts=[
+  ['今日は最後までちゃんと聞いてくれて、うれしいな。','あれ、こんなことまで話すつもりなかったのに。','途中で話を取らずに聞いてくれるんだ。もっと話したいな。'],
+  ['二人でやるところ、ちょっと想像しちゃった。','そこまで一緒に考えてくれるんだ。なんか心強い。','次の楽しみができた。帰ったら予定を見てみよう。'],
+  ['あ、ちゃんと言ってくれるんだ。顔、にやけてないかな。','今のひと言、帰ってからも思い出しそう。','うれしい。もう一回、聞いてもいいかな。'],
+  ['急かさずに待ってくれるんだ。ほっとした。','返事を急がなくていいって、こんなに気楽なんだ。','こっちのペースも大事にしてくれてる。'],
+  ['かっこつけずに話してくれた。こっちも素直になれそう。','いい顔ばかりしないところ、信じられる気がする。','言いにくいことも話せるって、いいな。']
+ ];
+ const why=[
+  '答えを急がずに聞いたから、もう少し話してみようと思えた。',
+  '次に何をするか、一緒に考えてくれるのが心強かった。',
+  '好意を確かめたいときに、言葉で伝えてくれた。',
+  t.flirt?'少し余韻を残したら、相手のほうから近づきたくなった。':'相手のペースを大切にして、安心して考えられる時間を渡せた。',
+  '無理に合わせず、自分の考えを話したことで信頼が深まった。'
+ ];
+ if(hit){
+  const result=combo>1?combo+'回続けて気持ちが通じた！':['話せてほっとした','次が楽しみになった','気持ちが届いた',t.flirt?'もっと会いたくなった':'肩の力が抜けた','素直に向き合えた'][a];
+  let thought=thoughts[a][(t.num+combo)%3];
+  if(a===3&&t.flirt)thought=previous?.a===2&&!previous.mem?
+   'さっきはあんなにまっすぐだったのに、今日はここで引くんだ。ずるいな、もっと気になっちゃう。':
+   'え、今日はちょっとそっけない？　なんか、こっちから誘いたくなってきた。';
+  if(a===2&&previous?.a===3&&!previous.mem)thought='さっきはそっけなく感じたけど、そんなふうに思ってくれてたんだ。';
+  if(a===0&&previous?.poor)thought='今度はちゃんと聞いてくれてる。言い直してよかった。';
+  return {result,reply:t.lines[a],thought,why:why[a]}
+ }
+ const praise=a===2&&isPraise(t.vals[3]);
+ const misses=[
+  a===2?['あ、ありがとう。……それでね、さっきの話なんだけど。','褒めてくれたのはうれしい。でも今は、続きを聞いてほしかったな。','気持ちを打ち明けている途中で、話の中心が相手への評価に移った。']:
+   ['うん、そういう方法もあるよね。でも、まだね……。','もう答えが出ちゃった。まだ言えてないことがあるのに。','解決策を出す前に、何が心に残っているのか聞いてみよう。'],
+  ['うれしいけど……それで、これからどうしようか？','気持ちは伝わったよ。でも、次にどうするか一緒に考えたかった。','具体的な相談が途中で止まった。小さな提案を一つ返してみよう。'],
+  ['あ、そっか。……もう少し話していたかったな。','今の、遠回しに断られたのかな。ちょっと寂しい。','近づきたいサインが出ていた。少し待つときも、また会いたい気持ちを添えよう。'],
+  [praise?'あ、ありがとう……。ちょっと照れちゃうな。':'そっか……。少し、ゆっくりでもいい？',
+   praise?'えっ、急に距離を詰めてきた？　うれしいけど、まだ気持ちが追いつかないよ。':'ちょっと待って。まだ、そこまで気持ちが追いついてないかも。',
+   '相手は少し間を置きたかった。今は返事を求めず、ペースを任せてみよう。'],
+  ['それもいいけど……本当はどう思ってるの？','話が進むのはうれしい。でも、無理して合わせてないかな。','予定を決める前に、自分がどう感じているかを伝えると安心できそう。']
+ ];
+ if(poor){
+  const [reply,inner,reason]=misses[t.aim];
+  return {result:'少しすれ違った',reply,thought:inner,why:reason}
+ }
+ const opening=['うん、聞いてくれてありがとう。','そっか、そういう手もあるね。',praise?'ありがとう。ちょっと照れるね。':'そう思ってくれてるの、うれしい。','急がなくていいんだね。','正直に言ってくれて、ありがとう。'][a];
+ const more=['もう少し、このまま話してもいい？','一緒に、次のことも考えてくれる？','それでね、二人のことはどう思ってる？','今日は、ちょっとひと息つきたいな。','もう少し、あなたのことも聞かせて。'][t.aim];
+ return {result:'少し心を開いてくれた',reply:opening+' '+more,
+  thought:['今はとにかく、話を聞いてもらいたいな。','もう一歩、具体的な話ができたらな。','好きって思ってるの、こっちだけかな。','自分のペースで進みたいな。','あなた自身の気持ちも知りたいな。'][t.aim],
+  why:['結論を急がず、続きを聞いてみよう。','次の一歩を一緒に考えてみよう。','あなたの好意を一言添えてみよう。','少し間を置いて、相手が話し出すのを待ってみよう。','自分の迷いや希望も、少し打ち明けてみよう。'][t.aim]}
+}
 function answer(s,a){
  const d=s.date,c=current(s),p=s.player,st=s.stats;
- if(s.phase!=='talk'||d.feedback||![0,1,2].includes(a))return;
- const t=d.cards[d.step],mem=t.kind==='memory',hit=a===t.aim;
+ if(s.phase!=='talk'||d.feedback||!d.cards[d.step].order.includes(a))return;
+ const t=d.cards[d.step],mem=t.kind==='memory',hit=a===t.aim||a===t.also;
  const previous=d.hist.at(-1),repeat=previous&&!previous.mem&&previous.a===a&&!mem;
- let poor=!hit&&(mem||a===t.bad||repeat||t.kind==='critical');
+ const checking=mem&&a===3,modern=!!t.lines||mem&&t.order.length===4;
+ const poor=!hit&&!checking&&(mem||a===t.bad||a===2&&t.aim===0&&isPraise(t.vals[3]));
  const wasCombo=d.combo, crit=t.kind==='critical', hint=d.hinted;
  d.combo=hit?d.combo+1:0;
  // Finish a date saved before the pace update with its original four-turn rules.
  const legacy=d.cards.length===4,last=d.step===d.cards.length-1;
  // Lock the catch-up rate at date start so question order can't change it.
  const catchUp=!legacy&&d.before<RANK.indexOf('C');
- const gain=legacy?3:catchUp?6:4, loss=catchUp?4:5;
- let h=0,b=0,g=0,boons=[],effect=hit?gain:poor?-loss:0;
- let result,reply,why;
- if(!mem)st.types[a]++;
+ const gain=legacy?3:catchUp?6:4, loss=modern?(catchUp?2:3):(catchUp?4:5);
+ let h=0,b=0,g=0,boons=[],effect=hit?gain:poor?-loss:modern?2:0;
+ let result,reply,why,thought='';
+ if(!mem){while(st.types.length<labels.length)st.types.push(0);st.types[a]++}
  if(mem){
    st.attempts++;
    if(hit){st.mem++;c.promises++;h=4;b=7;g=-9;result='気持ちが一致';reply='覚えててくれたんだ。二人でそうしよう。';why='以前話した希望と一致。二人の約束が一つ増えた。'}
-   else{h=-2;b=-6;g=7;result='希望の違い';reply='そっか、私はちょっと違うかも。今度ゆっくり話そう。';why='相手の希望は「'+visibleWish(c,d.fresh)+'」でした。'}
+   else if(checking){h=2;b=5;g=-4;result='もう一度、確かめられた';reply='うん。今も、'+visibleWish(c,d.fresh)+'。';thought='ちゃんと確かめようとしてくれるの、うれしい。';why='決めつけずに聞き直したことで、安心して希望を伝えられた。'}
+   else{h=-3;b=-4;g=4;result='希望が少し違った';reply='そっか。前にも話したけど、'+visibleWish(c,d.fresh)+'んだ。';thought='覚えてくれてたらうれしかったな。二人で決めたいし。';why='相手の希望は「'+visibleWish(c,d.fresh)+'」。迷ったら、決める前にもう一度聞いてみよう。'}
+ }else if(t.lines){
+   ({result,reply,why,thought}=reactionTo(t,a,hit,poor,d.combo,previous));
+   if(hit){
+    h=[4,5,7,t.flirt?7:4,4][a];b=[6,5,3,5,7][a];g=a===3?-10:-7;
+    if(a===t.also&&!legacy){effect=catchUp?4:3;h-=2;b-=1}
+    if(a===3&&t.flirt)boons.push('心地いい余韻');
+    if(a===4)boons.push('本音のやりとり')
+   }else if(poor){h=-4;b=-3;g=7}
+   else{h=1;b=a===4?3:1;g=-1}
  }else if(hit){
    h=[3,5,6][a];b=[6,5,3][a];g=-7;
    result=d.combo>1?d.combo+'連続で心をつかんだ！':'心をつかんだ！';
    reply=responses[a][t.num%responses[a].length];why=['今は、気持ちを受け止める言葉が響いた。','具体的な提案で、次の一歩が見えた。','好意を素直に伝えたことで、距離が縮まった。'][a];
-   if(p.skill===a){h+=a===1?1:a===2?2:0;b+=a===0?2:a===1?1:0;boons.push(skills[a][0])}
-   if(a===styles[c.style][1]){g-=2;boons.push(styles[c.style][0])}
  }else if(poor){
    h=-5;b=-4;g=11;result='すれ違い';reply=missed[t.aim][t.num%missed[t.aim].length];
    why=['相手は気持ちを聞いてほしかった。','相手は具体的な一歩を求めていた。','相手は、こちらの好意を確かめたかった。'][t.aim];
@@ -297,8 +370,16 @@ function answer(s,a){
    h=1;b=1;g=2;result='少し距離が縮んだ';reply=lukewarm[t.num%lukewarm.length];
    why=['もう少し共感を示せば、さらに心を開いてくれそう。','具体的な提案があれば、もっと話が弾みそう。','好意を言葉にできれば、もう一歩近づけそう。'][t.aim]
  }
+ // Leave room to recover from a misunderstanding while still getting acquainted.
+ if(modern&&poor&&c.dates<2){h=mem?-1:-2;b=mem?-2:-1}
+ if(hit&&!mem&&p.skill===a&&a<3){h+=a===1?1:a===2?2:0;b+=a===0?2:a===1?1:0;boons.push(skills[a][0])}
+ if(hit&&!mem&&a===styles[c.style][1]){g-=2;boons.push(styles[c.style][0])}
  if(hit&&!legacy){h+=3;b+=3;g-=4}
- if(crit){h+=hit?3:-3;b+=hit?3:-3;g+=hit?-2:5;effect*=2;boons.push('勝負どころ')}
+ if(crit){
+  if(hit){h+=3;b+=3;g-=2}
+  if(effect>0||!modern)effect*=2;
+  boons.push('勝負どころ')
+ }
  if(hit&&p.skill===3&&previous?.poor){h+=3;b+=3;boons.push('逆境に強い')}
  if(hit&&p.skill===6&&c.dates>=2){b+=2;boons.push('大器晩成')}
  if(hit&&p.skill===7&&last){h+=3;b+=3;boons.push('勝負強い')}
@@ -328,13 +409,34 @@ function answer(s,a){
  adjust(s,effect,'会話 '+(d.step+1)+'手目');
  const delta=[c.heart-old[0],c.trust-old[1],c.guard-old[2]];
  st.turns++;st.hits+=+hit;st.wrong+=+poor;st.combo=Math.max(st.combo,d.combo);
- d.feedback={a,mem,hit,poor,result,reply,why,boons,delta,ti,hint,points:s.score-oldScore};
+ d.feedback={a,mem,hit,poor,result,reply:spoken(reply,c.g),thought,why,boons,delta,ti,hint,points:s.score-oldScore};
  d.hist.push({...d.feedback});
  if(crit||mem){
    s.lastMoment={day:s.day,who:c.name,hit,question:t.vals[0],reply:t.vals[a+1],why}
    if(poor)s.misstep=s.lastMoment;
    if(hit)s.best=s.lastMoment
  }
+}
+function followUp(t){
+ if(t.kind==='memory')return ['ごめん、先に希望を聞けばよかった。もう一度、一緒に考えよう。','うん。二人とも納得できるように、もう少し話そう。'];
+ return [
+  ['ごめん、話の途中だったね。続きを聞かせて。','うん。まだうまく言えないけど、聞いてくれる？'],
+  ['話を戻してもいい？　一緒にできることを考えたい。','よかった。ちょうど、一つ思いついたことがあるんだ。'],
+  ['うまく言えなかったけど、一緒にいられてうれしいんだ。','そっか。ちょっと寂しかったから、聞けてうれしい。'],
+  ['ちょっと先走っちゃったね。急がず、ゆっくりいこう。','ありがとう。ちょっと焦ってたから、ほっとした。'],
+  ['正直、よく思われたくて。迷ってることも話していい？','もちろん。そうやって言ってくれるほうが、信じられるよ。']
+ ][t.aim]
+}
+function repair(s){
+ const d=s.date,f=d?.feedback;
+ if(s.phase!=='talk'||!f?.poor||f.repaired)return false;
+ const c=current(s),before=c.trust,guard=c.guard;
+ c.trust=cap(c.trust+4);c.guard=cap(c.guard-5);
+ f.delta[1]+=c.trust-before;f.delta[2]+=c.guard-guard;
+ f.repaired=true;
+ d.hist[d.step]={...f};
+ s.stats.repairs=(s.stats.repairs||0)+1;
+ return true
 }
 function proceed(s){
  const d=s.date,c=current(s);

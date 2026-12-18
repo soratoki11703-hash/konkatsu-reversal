@@ -289,6 +289,17 @@ button.meetcard:disabled{opacity:.87}
 .choices{display:grid;gap:12px}
 .choice{background:#fff9ea;display:flex;align-items:center;gap:14px;padding:12px 16px;border:var(--border);border-radius:12px;box-shadow:inset 0 -3px #eeddd3,0 4px var(--ink);font-size:15px;min-height:60px;text-align:left}
 .choice>span:nth-child(2){flex:1;line-height:1.55}
+.stance,.reaction .inner-voice b{display:inline-block;line-height:1.55;font-weight:900;padding:1px 6px;border-radius:5px;margin-right:7px;font-size:12px;color:#304a72;background:#d7e8ff;vertical-align:1px}
+.stance.s1{color:#815522;background:#ffebbd}
+.stance.s2,.reaction .inner-voice b{color:#90344e;background:#ffd9e5}
+.stance.s3{color:#22645b;background:#cbf1e2}
+.stance.s4{color:#614392;background:#e7dbfc}
+.reaction .inner-voice{font-size:14px;line-height:1.65;font-weight:700;background:#fff1f3;color:#66364d;border-radius:9px;padding:8px 12px;margin:9px 0}
+.oops .inner-voice{background:#f2eefa;color:#51386d}
+.oops .inner-voice b{background:#e4d8fa;color:#522d80}
+.follow-up{background:#e0f8f0;border:var(--border);box-shadow:0 3px var(--ink);border-radius:12px;display:grid;width:100%;text-align:left;grid-template-columns:1fr auto;gap:3px 10px;align-items:center;padding:11px 14px;margin:15px 0 8px;font-size:14px}
+.follow-up b{color:#106858}
+.follow-up .icon{grid-column:2;grid-row:1/3}
 .choice .icon{color:#665989}
 .chip{border:2px solid var(--ink);background:#ded7fe;flex-shrink:0;width:29px;height:29px;border-radius:6px;display:grid;place-items:center;font:900 15px var(--mono)}
 @media(hover:hover){.choice:hover{background:#fff2be}.choice:hover .chip{background:var(--gold)}}
@@ -332,11 +343,20 @@ summary{cursor:pointer;color:#564a8f;font-weight:900;font-size:14px}
 .entry{border-top:1px dashed #bcaebb;padding:10px 0;margin-top:10px;font-size:13px}
 .entry p{margin-top:3px;font-size:13px}
 .entry .rank{width:21px;height:21px;font-size:13px}
-.contact{border-top:1px dashed #ad99b0;margin:19px auto 2px;padding-top:17px;text-align:center}
-.contact>p{margin:6px auto;max-width:550px}
-.contact .line{background:#6de2a0}
-.contact .flexbtn{margin-top:12px}
-.contact .btn{font-size:14px}
+.contact{border:2px solid #563953;margin:23px auto 2px;padding:21px clamp(12px,4vw,28px) 15px;text-align:center;background:linear-gradient(155deg,#fff4df,#ffe4e8 57%,#ffefec);border-radius:18px;box-shadow:0 4px #573a51}
+.agency{display:flex;justify-content:center;align-items:center;gap:7px;font-size:16px;color:#923250;font-weight:900}
+.agency .love{width:21px;height:21px}
+.contact h3{margin:12px 0 6px;font-size:clamp(17px,3vw,21px);line-height:1.5;word-break:auto-phrase}
+.contact>p,.topic{margin:9px auto 13px;max-width:490px;text-align:left;line-height:1.7}
+.topic{padding:12px 15px 7px;background:#fffaf3;border-radius:11px;border:1px solid #ebb6be}
+.topic>b{font-size:12px;color:#8b4253}
+.topic p{font-weight:800;margin:2px auto}
+.topic .link{display:block;font-size:13px;margin-left:auto;padding:4px 0;text-decoration:underline}
+.contact .booking{display:flex;max-width:390px;width:100%;margin:17px auto 13px;font-size:15px;background:#ff819a;border:var(--border);padding:10px 4px;font-weight:900}
+.agency-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px 16px}
+.agency-links a{display:inline-block;text-decoration:underline;text-underline-offset:3px;font-size:13px;font-weight:800;color:#533c83;padding:7px 0}
+.agency-links .line{color:#08694d}
+.contact>small{font-size:11px;color:#684858}
 dialog{width:min(496px,calc(100% - 26px));max-height:90svh;padding:0;margin:auto;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#151236bb;backdrop-filter:blur(3px)}
 body:has(dialog[open]){overflow:hidden}
@@ -454,7 +474,12 @@ body:has(dialog[open]){overflow:hidden}
  .choice{font-size:14px;min-height:59px;padding:9px 10px;gap:9px}
  .choice .icon{width:15px}
  .chip{width:25px;height:25px;font-size:13px}
- .choices{gap:9px}
+ .choices{gap:8px}
+ .talk-wrap .choice{min-height:50px;padding:7px 9px;gap:7px}
+ .talk-wrap .choice>span:nth-child(2){line-height:1.46}
+ .choice .stance{font-size:11px;padding:0 5px;margin-right:5px}
+ .reaction .inner-voice{font-size:13px;padding:6px 9px;margin:6px 0}
+ .follow-up{font-size:13px;padding:8px 11px}
  .reply{margin-top:14px}
  .myline{padding:9px 14px}
  .reaction{padding:11px 14px 13px}

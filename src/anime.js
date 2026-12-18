@@ -23,7 +23,9 @@ function face(p,mood="happy",style="after"){
 const cueFaces=[
  'quiet quiet sigh quiet unsure sigh unsure relief quiet unsure quiet unsure sigh quiet sigh unsure quiet unsure',
  'curious eager tilt curious eager eager tilt curious tilt curious tilt eager tilt eager curious tilt curious eager',
- 'blush tender blush tender tender fond blush fond fond tender blush tender blush blush fond tender fond blush'
+ 'blush tender blush tender tender fond blush fond fond tender blush tender blush blush fond tender fond blush',
+ 'unsure quiet sigh relief quiet sigh fond tender blush',
+ 'curious tilt unsure curious relief fond quiet unsure tender'
 ];
 const faceForCue=new Map(cueFaces.flatMap((line,i)=>line.split(' ').map((name,j)=>[cue[i][j],name])));
 const expressions={
@@ -50,7 +52,8 @@ const expressions={
 function expressionFor(t,feedback,combo){
  const memory=t.kind==='memory';
  if(!feedback)return memory?'recall':faceForCue.get(t.cue)||'quiet';
- if(feedback.hit)return memory?'promise':combo>=3?'delighted':['relief','beam','flutter'][t.aim];
+ if(feedback.repaired)return 'relief';
+ if(feedback.hit)return memory?'promise':combo>=3?'delighted':t.flirt&&feedback.a===3?'flutter':['relief','beam','flutter','relief','promise'][feedback.a];
  if(feedback.poor)return t.num%2?'downcast':'puzzled';
  return t.num%2?'pause':'shySmile'
 }

@@ -169,7 +169,7 @@ function dateIntro(){
  <article class="sheet startdate">
  <div class="introprofile">${pic(c,'large',feel(c))}<div>${brief(c)}<p class="blue">${styles[c.style][0]} ・ ${ntraits[c.trait][0]}</p><p>${ntraits[c.trait][1]}</p>
  ${d.fav?badge('好きな場所　好意＋4　警戒−3','rose'):''}</div></div>
- ${u?note(u[0]+'　'+(u[2]?'好意−'+u[2]+' ':'')+(u[3]?'信頼−'+u[3]+' ':'')+'警戒＋'+u[4],u[1],'warning'):note('相手のしぐさがヒント','話を聞く、次の一歩を提案する、好意を伝える。今、相手が一番求めている返事を選ぼう。')}
+ ${u?note(u[0]+'　'+(u[2]?'好意−'+u[2]+' ':'')+(u[3]?'信頼−'+u[3]+' ':'')+'警戒＋'+u[4],u[1],'warning'):note('気持ちが届く返事はひとつじゃない','しぐさを見ながら、あなたらしい言葉を選んでください。すれ違ったときも、ひと言フォローできます。')}
  ${d.fresh>=0?`<div class="wish"><b>${c.name}さんの本音　／　${memories[d.fresh][0]}</b><p>「${visibleWish(c,d.fresh)}」</p><small>相手メモに記録しました</small></div>`:''}
  ${meters(c)}
  </article>
@@ -186,33 +186,45 @@ function rankProgress(f){
   <span>${label}</span>
  </div>`
 }
+function showReply(c,d,t,f){
+ const [apology,reply]=followUp(t);
+ const follow=f.poor&&!f.repaired?btn('repair','<b>ひと言フォローする</b><span>「'+apology+'」</span>'+icon('next'),'follow-up'):'';
+ const line=spoken(t.vals[f.a+1],s.player.g),response=spoken(f.reply,c.g);
+ return `<section class="sheet reply ${f.hit||f.repaired?'yes':f.poor?'oops':''}">
+  <div class="myline">あなた　「${esc(f.repaired?apology:line)}」</div>
+  <div class="reaction" aria-live="polite">
+   <b>${f.repaired?'少しほっとしたみたい':f.result}</b>
+   <p class="speech">「${esc(f.repaired?reply:response)}」</p>
+   ${f.thought&&!f.repaired?'<p class="inner-voice"><b>心の声</b>'+esc(f.thought)+'</p>':''}
+   <p class="why">${f.repaired?'すれ違いに気づいて向き合えた。上のゲージには、フォロー後の変化も含まれています。':esc(f.why)}</p>
+   ${f.boons.length&&!f.repaired?'<div class="labels">'+f.boons.map(b=>badge(b)).join('')+'</div>':''}
+  </div>
+  ${rankProgress(f)}
+ </section>${follow}${action(key('next',d.step===d.cards.length-1?'デートを振り返る '+icon('next'):'次の話へ '+icon('next')))}`
+}
 function talk(){
  let c=current(s),d=s.date,t=d.cards[d.step],f=d.feedback,mem=t.kind==='memory';
- let mood=f?f.hit?'joy':f.poor?'sad':'shy':feel(c);
+ let mood=f?f.repaired?'happy':f.hit?'joy':f.poor?'sad':'shy':feel(c);
  const reaction=expressionFor(t,f,d.combo);
  let helpMsg=mem?'「'+visibleWish(c,d.fresh)+'」と話していましたね。':[
   '今は共感が響きそう。結論を急がずに気持ちを聞いてみて。',
   '今は具体的な提案が一番。次の行動をイメージできる言葉を。',
-  '二人の距離を縮めたいみたい。あなたの好意をまっすぐ伝えて。'][t.aim];
+  '二人の距離を縮めたいみたい。あなたの好意をまっすぐ伝えて。',
+  t.flirt?'少し名残惜しいくらいが心地よさそう。次は相手から誘える余地を残してみて。':'少し考えたいみたい。答えを急かさず、相手のペースに任せてみて。',
+  'あなた自身の考えが聞きたいみたい。無理に合わせず、迷いも話してみて。'][t.aim];
  return `<div class="talk-wrap">
  <div class="talk-head"><div>${dateTitle(c)} <span>／ ${venues[d.v][0]}</span></div><div class="turns"><strong class="mono">TALK　${d.step+1}/${d.cards.length}</strong>${d.cards.map((_,i)=>`<i class="${d.hist[i]?d.hist[i].hit?'hit':d.hist[i].poor?'miss':'even':i===d.step?'now':''}"></i>`).join('')}</div></div>
  <div class="sheet arena">
- <div class="battleaside"><div class="portraitbox">${pic(c,'arena-pic '+(f?(f.hit?'bounce':f.poor?'shake':''):''),mood)}${expressionBubble(reaction)}<div class="nametag">${c.name} <small>${c.age}歳</small></div></div>
+ <div class="battleaside"><div class="portraitbox">${pic(c,'arena-pic '+(f&&!f.repaired?(f.hit?'bounce':f.poor?'shake':''):''),mood)}${expressionBubble(reaction)}<div class="nametag">${c.name} <small>${c.age}歳</small></div></div>
  <div class="grow"><div class="row dist">${btn('memo/'+c.id,styles[c.style][0]+'・'+ntraits[c.trait][0]+' ›','link')}${d.combo>1?badge(d.combo+' COMBO','sun'):''}</div>
  ${meters(c,f?f.delta:null)}</div></div>
- <div class="dialogue"><div class="row dist"><b>${c.name}さん</b>${t.kind==='critical'?badge('勝負の一言 ×2','sun'):mem?badge('記憶の一言','aqua'):''}</div>
- <p class="speech">${t.vals[0]}</p><p class="clue">${f?expressions[reaction][5]:t.cue}</p></div>
+ <div class="dialogue"><div class="row dist"><b>${c.name}さん</b>${t.kind==='critical'?badge('勝負の一言 加点×2','sun'):mem?badge('記憶の一言','aqua'):''}</div>
+ <p class="speech">${esc(spoken(t.vals[0],c.g))}</p><p class="clue">${f?expressions[reaction][5]:esc(t.cue)}</p></div>
  </div>
- ${f?`<section class="sheet reply ${f.hit?'yes':f.poor?'oops':''}">
- <div class="myline">あなた　「${t.vals[f.a+1]}」</div>
- <div class="reaction"><b>${f.result}</b>
- <p class="speech">「${f.reply}」</p>
- <p class="why">${f.why}</p>${f.boons.length?'<div class="labels">'+f.boons.map(b=>badge(b)).join('')+'</div>':''}</div>
- ${rankProgress(f)}
- </section>${action(key('next',d.step===d.cards.length-1?'デートを振り返る '+icon('next'):'次の話へ '+icon('next')))}`:
+ ${f?showReply(c,d,t,f):
  `<div class="tactics"><span>どう返す？</span><div class="row">${btn('memo/'+c.id,'相手メモ','tinybtn')}${btn('hint',icon('tip')+'仲人に相談 '+d.hints,'tinybtn gold',d.hinted||!d.hints)}</div></div>
  ${d.hinted?`<p class="hint">こはる　${helpMsg}</p>`:''}
- <div class="choices">${t.order.map((a,i)=>btn('say/'+a,`<span class="chip">${i+1}</span><span>${t.vals[a+1]}</span>${icon('next')}`,'choice '+(d.hinted&&a===t.aim?'hinted':''))).join('')}</div>`}
+ <div class="choices">${t.order.map((a,i)=>btn('say/'+a,`<span class="chip">${i+1}</span><span>${mem?'':'<small class="stance s'+a+'">'+['聞く','提案','好意','待つ','本音'][a]+'</small>'}${esc(spoken(t.vals[a+1],s.player.g))}</span>${icon('next')}`,'choice '+(d.hinted&&a===t.aim?'hinted':''))).join('')}</div>`}
  </div>`
 }
 function recap(){
@@ -270,13 +282,35 @@ function engaged(){
  ${couple(c)}
  <div class="sheet inlay center"><h2>${s.player.name} ＆ ${c.name}</h2><p>${s.proposalText}</p>
  <div class="wish"><b>数か月後</b><p>二人は婚姻届を提出。${c.promises>0?'初めてのお祝いには、二人で交わした約束を一つずつ思い出しました。':'新しい暮らしが始まりました。'}</p></div></div>
- ${action(key('result','婚活レポートを見る '+icon('next')))}${replayFilmButton()}</div>`
+ ${action(key('result','婚活レポートと相談所の案内を見る '+icon('next')))}${replayFilmButton()}</div>`
+}
+function consultationTopic(){
+ const st=s.stats;
+ if(!st.turns)return '自分に合う人の探し方や、最初のお見合いで話すこと';
+ if(st.repairs)return '会話ですれ違ったとき、どう気持ちを伝え直すか';
+ if(st.attempts&&st.mem<st.attempts/2)return 'お互いの希望が違うときの話し合い方';
+ return [
+  '話を聞いた後、自然に次のデートへ誘う方法',
+  '具体的な提案をする前に、相手の気持ちを確かめる方法',
+  '好意を伝えるタイミングと、心地よい距離感',
+  '相手のペースを尊重しながら、会いたい気持ちを伝える方法',
+  '無理に合わせず、将来の希望を話し合える相手の探し方'
+ ][st.types.indexOf(Math.max(...st.types))]
 }
 function contact(){
- let config=getLinks();
- return `<div class="contact">${config.line||config.site?'<b>'+esc(config.name||'結婚相談所')+'で次の一歩を</b>':'<b>この結果を、実際の婚活に生かすなら</b>'}
- <p>${s.won?'うまく伝わった一言を、あなた自身の言葉に置き換えてみましょう。':'難しかった場面を仲人と振り返ると、伝え方を変えるヒントになります。'}</p>
- <div class="flexbtn">${config.line?'<a class="btn line" href="'+esc(config.line)+'" target="_blank" rel="noopener noreferrer">公式LINEで婚活のコツを聞く ↗</a>':''}${config.site?'<a class="btn white" href="'+esc(config.site)+'" target="_blank" rel="noopener noreferrer">相談所の詳細を見る ↗</a>':''}${btn('copy','相談用に結果をコピー','link')}</div></div>`
+ const config=getLinks(),brand=config.name==='ホンキ婚';
+ const link=(href,label,style)=>href&&/^https:\/\//i.test(href)?
+  '<a class="'+style+'" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>':'';
+ return `<aside class="contact" aria-label="結婚相談所のご案内">
+  <div class="agency">${heart} 結婚相談所${config.name?'　'+esc(config.name):''}</div>
+  <h3>${s.won?'次は、あなたの出会いへ。':'どう返せばよかったかな？'}</h3>
+  <p>${brand?'ホンキ婚の無料オンライン相談では、最近の出会いや今の悩みを伺い、次のデートで試せることを一緒に考えます。':'実際の婚活で迷った場面を、仲人と一緒に振り返ってみませんか。'}</p>
+  <div class="topic"><b>今回のプレイから、相談するなら</b><p>${consultationTopic()}</p>
+  ${btn('copy','相談文をコピー','link')}</div>
+  ${link(config.booking,brand?'無料相談の空き日時を見る':'相談の空き日時を見る','btn pink booking')}
+  <div class="agency-links">${link(config.line,'LINEで質問する','line')}${link(config.site,brand?'ホンキ婚の公式サイト':'相談所の公式サイト','')}</div>
+  <small>ゲームの結果は自動送信されません。</small>
+ </aside>`
 }
 function trend(){
  // Older saves have only one snapshot per event.
@@ -291,7 +325,7 @@ function ending(){
  let idea=!st.turns?'次は、少しでも気になる方に、もう一度会ってみるのも手です。':st.attempts&&st.mem<st.attempts/2?'相手の希望と何度か食い違いました。「相手メモ」を開いて、前に聞いた話をヒントにしてみましょう。':
  st.hits<st.turns*.5?'しぐさと返事がかみ合わない場面がありました。視線が合って照れたら好意を、言葉に詰まったら共感を試してみましょう。':
  !s.won?'相手の気持ちは読めています。次は予定を見直し、一緒にいたい人との時間を確保してみましょう。':
- ['感情を受け止める返事をよく選びました。次の約束も具体的に伝えると関係が深まります。','具体的に動く提案をよく選びました。相手が迷ったときは、気持ちを聞く時間も大切に。','好意を言葉にする選択が多め。相手のペースも確かめながら話せたことが実を結びました。'][top];
+ ['感情を受け止める返事をよく選びました。次の約束も具体的に伝えると関係が深まります。','具体的に動く提案をよく選びました。相手が迷ったときは、気持ちを聞く時間も大切に。','好意を言葉にする選択が多め。相手のペースも確かめながら話せたことが実を結びました。','相手が自分のペースで考える時間を大切にしました。別れ際には「また会いたい」のひと言も忘れずに。','自分の迷いも希望も素直に話せましたね。これからも、お互いに本音を話せる時間を大切に。'][top];
  const metrics=[['お見合い',st.met+'人'],['仮交際',st.dated+'人'],['デート',st.dates+'回'],['会話成功',st.hits+' / '+st.turns],['最大連続',st.combo+'回'],['支出',cash(s.spent)]];
  return `<div class="narrow">${title('RESULT　／　活動 '+s.day+'日目',titleText,s.won?c.name+'さんと婚約。'+(s.birth===0?'最低ティアからの逆転を達成！':'二人の新しい暮らしが始まります。'):s.reason)}
  <div class="sheet report">
@@ -306,8 +340,7 @@ function ending(){
  <p class="caption">ゲーム内での行動に対する振り返りです。実際の成婚可能性を示すものではありません。</p></div>`
 }
 function reportText(){
- let st=s.stats;
- return '婚活リバーサル！  '+s.day+'日目　'+(s.won?'成婚':'活動終了')+'\nティア '+RANK[s.birth]+' → '+RANK[tier(s)]+'　お見合い'+st.met+'人　デート'+st.dates+'回　会話成功'+st.hits+'/'+st.turns+'\n'+(s.won?'自分に合う婚活の進め方を相談したいです。':'会話やお相手選びで工夫できることを相談したいです。')
+ return 'はじめまして。「婚活リバーサル！」をプレイしました。'+consultationTopic()+'について、自分の場合はどうすればいいか相談したいです。'
 }
 
 
@@ -353,9 +386,9 @@ function showHelp(){
  ${castBook()}<h3>01　お見合いから婚約まで</h3><p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込みます。</p>
  ${relationshipSteps()}
  <h3>02　しぐさから気持ちを読む</h3>
- <p>デートは1回10日で${TALKS_PER_DATE}問。話題が同じでも、相手が求める返事は変わります。相手の横の吹き出しと、セリフの下のしぐさがヒント。言葉に詰まったら共感、具体策を待っていたら提案、照れていたら好意を伝えるのがコツです。</p>
- <p>12ptで1ランク上がります。デート開始時がF〜Dなら成功で＋6pt、すれ違いで−4pt。C〜Sなら＋4pt、−5ptです。連続成功は2問目からさらに＋1pt。</p>
- <p>同じ相手と2回目以降は1〜2問目に「勝負の一言」があり、基本点が2倍になります。本音を聞いた日は2〜3問目に「記憶の一言」が出ます。</p>
+ <p>デートは1回10日で${TALKS_PER_DATE}問。セリフとしぐさを見て、聞く・提案・好意・待つ・本音の5つから選びます。気持ちが通じる返事は2つ。急いで答えを出さずに待つことや、迷いを素直に話すことも大切です。</p>
+ <p>12ptで1ランク上がります。F〜Dでは気持ちが通じると＋6ptか＋4pt、すれ違うと−2pt。C〜Sでは＋4ptか＋3pt、すれ違うと−3pt。少し心を開いてくれたら＋2pt。連続成功は2問目からさらに＋1pt。</p>
+ <p>2回目以降の「勝負の一言」は加点が2倍です。「記憶の一言」では相手メモを参考に。迷ったら、相手にもう一度確認しても大丈夫。すれ違ったら、その場でひと言フォローして信頼を取り戻せます。</p>
  ${s?.date?.cards.length===4&&['intro','talk'].includes(s.phase)?'<p>保存していたデートは4問のまま、以前の配点で続けられます。次のデートから3問になります。</p>':''}
  <p>迷ったら「仲人に相談」で正解のヒント。「相手メモ」で聞いた本音を確認。警戒が78以上のままデートが終わると交際終了。40日間会えない相手ともお別れです。</p>
  <h3>03　一人を選び、二人の未来へ</h3>
@@ -379,12 +412,12 @@ function confirmExclusive(c){
 function settings(){
  let c=getLinks();
  dialog('結果画面の案内先',`<p>空欄のボタンは表示しません。設定はこのブラウザに保存されます。配布用には「設定入りHTMLを保存」を使えます。</p>
- <div class="settings">${[['name','相談所名'],['line','公式LINEのURL'],['site','公式サイトのURL']].map(([i,k])=>`<label>${k}<input type="${i==='name'?'text':'url'}" id="link-${i}" maxlength="${i==='name'?45:500}" autocomplete="off" placeholder="${i==='name'?'未設定':'https://'}" value="${esc(c[i]||'')}"></label>`).join('')}</div><div class="bad" id="error" role="alert"></div>
+ <div class="settings">${[['name','相談所名'],['line','公式LINEのURL'],['site','公式サイトのURL'],['booking','相談予約のURL']].map(([i,k])=>`<label>${k}<input type="${i==='name'?'text':'url'}" id="link-${i}" maxlength="${i==='name'?45:500}" autocomplete="off" placeholder="${i==='name'?'未設定':'https://'}" value="${esc(c[i]||'')}"></label>`).join('')}</div><div class="bad" id="error" role="alert"></div>
  ${action(key('links','設定を保存')+key('download','設定入りHTMLを保存','cyan'))}`)
 }
 function saveLinks(exportGame){
  const conf={};
- for(let i of ['name','line','site']){
+ for(let i of ['name','line','site','booking']){
   let v=$('link-'+i).value.trim();
   if(v&&i!=='name'){
    try{let u=new URL(v);if(u.protocol!=='https:'||u.username||u.password)throw Error();v=u.href}
@@ -466,7 +499,7 @@ function welcome(){
 }
 async function copyResults(){
  let txt=reportText();
- try{await navigator.clipboard.writeText(txt);toast('結果をコピーしました。')}
+ try{await navigator.clipboard.writeText(txt);toast('相談文をコピーしました。')}
  catch{dialog('相談用の記録','<textarea readonly class="copytext">'+esc(txt)+'</textarea>'+action(key('close','閉じる')));$('dialog').querySelector('textarea').select()}
 }
 function route(raw){
@@ -537,6 +570,7 @@ function route(raw){
     if(!f)return;
     sound(tier(s)>f.ti?'rankUp':f.hit?'high':f.poor?'low':'tick',s.date.combo);break
   }
+  case 'repair':if(!repair(s))return;break;
   case 'next':proceed(s);break;
   case 'after':afterDate(s);break;
   case 'againDate':
@@ -565,7 +599,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if(drawing&&e.key==='Escape'){e.preventDefault();finishDraw(true);return}
  if($('dialog').open||e.metaKey||e.ctrlKey||e.altKey||s?.phase!=='talk'||e.repeat)return;
- if(!s.date.feedback&&/^[123]$/.test(e.key)){e.preventDefault();route('say/'+s.date.cards[s.date.step].order[+e.key-1])}
+ if(!s.date.feedback&&/^[1-5]$/.test(e.key)&&+e.key<=s.date.cards[s.date.step].order.length){e.preventDefault();route('say/'+s.date.cards[s.date.step].order[+e.key-1])}
  else if(s.date.feedback&&e.key==='Enter'){e.preventDefault();route('next')}
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSounds()});

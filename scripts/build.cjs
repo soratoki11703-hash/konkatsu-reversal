@@ -35,8 +35,8 @@ ${input('cinema.css')}
 <dialog id="cinema" aria-label="二人の記念日"></dialog>
 <div id="toast" aria-live="polite"></div>
 <script>
-/* 結果画面のリンク設定。空欄ならボタンを表示しません。 */
-const LINKS = { name: "", line: "", site: "" };
+/* 結果画面のリンク設定。ゲームの成績や入力内容は送信しません。 */
+const LINKS = { name: "ホンキ婚", site: "https://honkikon.com/", line: "https://liff.line.me/2010765898-Hmr4ouh4?source=OFFICIAL", booking: "https://reserve.honkikon.com/reserve" };
 (()=>{
 "use strict";
 

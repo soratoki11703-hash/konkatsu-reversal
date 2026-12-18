@@ -142,6 +142,40 @@ function tests() {
   // A short playthrough still has seven dates and six memories. Only the
   // first and third steady dates elapse automatically, with no player answers.
   const restore = s => JSON.parse(JSON.stringify(s));
+  // Reproduce the examples in the walkthrough with the actual button numbers.
+  const cafe = firstDate(0, 3, 'm');
+  function choose(button, s = cafe) {
+    const d = s.date;
+    answer(s, d.cards[d.step].order[button - 1]);
+    return d.feedback;
+  }
+  function advance(buttons) {
+    for (const button of buttons) {
+      assert.ok(choose(button).hit);
+      proceed(cafe);
+    }
+    if (cafe.phase === 'recap') {
+      afterDate(cafe);
+      beginDate(cafe, cafe.focus, 0);
+      cafe.phase = 'talk';
+    }
+  }
+  advance([3, 5, 4]);
+  assert.equal(choose(5, restore(cafe)).points, 12); // Let the other person finish.
+  assert.equal(choose(2, restore(cafe)).points, 8);  // Offer an honest alternative.
+  advance([5, 3, 2]);
+  advance([5]);
+  assert.equal(cafe.day, 38);
+  assert.equal(choose(2, restore(cafe)).points, 9);  // Give them space.
+  assert.equal(choose(4, restore(cafe)).points, 7);
+  const rushed = choose(5);
+  assert.equal(rushed.poor, true);
+  assert.equal(rushed.points, -3);
+  const { guard, trust } = current(cafe);
+  assert.ok(repair(cafe));
+  assert.equal(repair(cafe), false);
+  assert.deepEqual([current(cafe).guard, current(cafe).trust], [guard - 5, trust + 4]);
+
   function completeDate(s) {
     beginDate(s, s.focus, 0);
     assert.equal(s.phase, 'intro');
@@ -250,15 +284,14 @@ function tests() {
     }
   }
 
-  function play(s, good) {
-    const ranks = [];
-    const moves = [];
+  function play(s, good, auto = false) {
+    const ranks = [], moves = [], days = [], guards = [], partners = [];
     for (let count = 0; count < 100 && s.phase !== 'end'; count++) {
       if (s.phase === 'profile' || !active(s).length) {
         board(s);
         s.selected = s.people.slice(0, 3).map(c => c.id);
         meetings(s);
-        s.want = s.meet.slice();
+        s.want = s.meet.filter(id => byId(s, id).status === 'met');
         sendReplies(s);
         hub(s);
         continue;
@@ -272,7 +305,9 @@ function tests() {
       }
       const c = active(s)[0];
       if (!steady(c) && ready(c)) {
-        exclusive(s, c.id);
+        assert.equal(c.dates, 3);
+        assert.equal(s.day, 38);
+        exclusive(s, c.id, auto);
         hub(s);
         continue;
       }
@@ -282,20 +317,33 @@ function tests() {
       let order = '';
       for (const card of s.date.cards) {
         const choice = good ? card.aim : card.bad;
+        assert.ok(card.order.includes(choice));
         order += card.order.indexOf(choice) + 1;
+        const before = s.score;
         answer(s, choice);
+        assert.equal(s.date.feedback.hit, good);
+        assert.equal(s.date.feedback.poor, !good);
+        // A difficult conversation doubles positive points, never the penalty.
+        if (!good) assert.equal(s.score, Math.max(0, before - (s.date.before < 3 ? 2 : 3)));
         assert.equal(s.tierHistory.at(-1).tier, tier(s));
         proceed(s);
       }
       moves.push(order);
       ranks.push(RANK[tier(s)]);
+      days.push(s.day);
+      guards.push(c.guard);
+      partners.push(c.name);
       afterDate(s);
       assert.ok(s.cash >= 0 && s.day <= 180);
     }
     assert.equal(s.phase, 'end');
     assert.equal(s.won, good, 'seed ' + s.seed);
     assert.equal(RANK[tier(s)], good ? 'S' : 'F', 'seed ' + s.seed);
-    return { ranks, moves };
+    if (good) {
+      assert.deepEqual([s.day, s.stats.dates, s.stats.turns, s.stats.hits],
+        auto ? [78, 7, 15, 15] : [78, 7, 21, 21]);
+    }
+    return { ranks, moves, days, guards, partners };
   }
 
   for (const g of ['f', 'm']) {
@@ -303,24 +351,38 @@ function tests() {
     assert.equal(start.birth, 0);
     assert.equal(start.photo, 0);
     const win = play(start, true);
-    assert.equal(start.day, 78);
-    assert.equal(start.stats.dates, 7);
-    assert.equal(start.stats.turns, 21);
-    assert.equal(start.stats.hits, 21);
+    assert.equal(start.spent, g === 'f' ? 20000 : 21800);
+    assert.deepEqual(win.days, [18, 28, 38, 48, 58, 68, 78]);
     assert.deepEqual(win.ranks, ['D', 'B', 'A', 'S', 'S', 'S', 'S']);
     assert.deepEqual(win.moves, g === 'f'
-      ? ['211', '333', '211', '111', '331', '323', '322']
-      : ['321', '121', '312', '113', '221', '312', '111']);
+      ? ['223', '434', '221', '122', '141', '254', '235']
+      : ['354', '532', '525', '122', '435', '335', '141']);
+    const auto = play(enroll(7349, g), true, true);
+    assert.deepEqual(auto.days, [18, 28, 38, 58, 78]);
+    assert.deepEqual(auto.ranks, ['D', 'B', 'A', 'S', 'S']);
+    assert.deepEqual(auto.moves, g === 'f'
+      ? ['223', '434', '221', '353', '235']
+      : ['354', '532', '525', '141', '141']);
     const loss = play(enroll(7349, g), false);
-    assert.deepEqual(loss.moves.slice(0, 2), g === 'f' ? ['322', '112'] : ['232', '312']);
-    assert.deepEqual(loss.ranks.slice(0, 2), ['F', 'F']);
+    assert.deepEqual(loss.moves.slice(0, 3), g === 'f' ? ['434', '241', '353'] : ['231', '343', '351']);
+    assert.deepEqual(loss.ranks.slice(0, 3), ['F', 'F', 'F']);
+    assert.deepEqual(loss.guards.slice(0, 3), g === 'f' ? [38, 70, 100] : [39, 66, 96]);
+    assert.deepEqual(loss.partners.slice(0, 3), Array(3).fill(g === 'f' ? '博' : '緑'));
+    assert.notEqual(loss.partners[3], loss.partners[2]);
     const top = enroll(4, g);
     assert.equal(top.birth, 6);
     const fall = play(top, false);
-    assert.deepEqual(fall.moves.slice(0, 4), g === 'f'
-      ? ['133', '312', '323', '221']
-      : ['221', '312', '112', '222']);
-    assert.deepEqual(fall.ranks.slice(0, 4), ['A', 'D', 'E', 'F']);
+    const untilF = fall.ranks.indexOf('F') + 1;
+    assert.deepEqual(fall.moves.slice(0, untilF), g === 'f'
+      ? ['441', '335', '125', '553', '543', '445']
+      : ['135', '421', '344', '242', '245', '133', '322']);
+    assert.deepEqual(fall.ranks.slice(0, untilF), g === 'f'
+      ? ['A', 'B', 'C', 'D', 'E', 'F']
+      : ['A', 'B', 'C', 'D', 'D', 'E', 'F']);
+    assert.equal(fall.days[untilF - 1], g === 'f' ? 68 : 85);
+    assert.deepEqual(fall.partners.slice(0, untilF), g === 'f'
+      ? ['英司', '英司', '英司', '隼人', '隼人', '隼人']
+      : ['葵', '葵', '葵', '夏美', '夏美', '夏美', '環']);
 
     for (let seed = 1; seed <= 50; seed++) {
       const s = enroll(seed, g), seen = [];
@@ -342,6 +404,7 @@ function tests() {
     for (let seed = 1; seed <= 100000 && (low < 500 || high < 500); seed++) {
       const s = enroll(seed, g);
       if (s.photo === 0 && low < 500) {
+        play(restore(s), true, true);
         play(s, true);
         low++;
       } else if (s.birth === 6 && high < 500) {
@@ -352,5 +415,5 @@ function tests() {
     assert.equal(low, 500);
     assert.equal(high, 500);
   }
-  console.log('OK — 64人の初期ランク、旧セーブの再挑戦、下克上1,000件、ガチャと撮影50,000件、日数とティア推移、最短3回からの真剣交際と自動15問・手動21問、固定ルート、逆転・転落計2,000件、紹介600一覧');
+  console.log('OK — 64人の初期ランク、旧セーブの再挑戦、下克上1,000件、ガチャと撮影50,000件、固定ルート、最短3回で真剣交際、F→Sはおまかせ15問・手動21問で各1,000件、S→Fは1,000件、紹介600一覧');
 }
