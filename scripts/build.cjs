@@ -1,7 +1,12 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const input=name=>fs.readFileSync(path.join(__dirname,'..','src',name),'utf8').trimEnd();
-const script=['data.js','engine.js','art.js','anime.js','gacha.js','scenery.js','cinema.js','ui.js'].map(input).join('\n\n');
+const plates=['confession','proposal','chapel','return'].map(name=>
+ 'data:image/webp;base64,'+fs.readFileSync(path.join(__dirname,'..','src','scenes',name+'.webp')).toString('base64'));
+const script='const filmPlates='+JSON.stringify(plates)+';\n'+[
+ 'data.js','engine.js','art.js','anime.js','gacha.js','casting.js','gift.js',
+ 'actors.js','score.js','scenery.js','cinema.js','ui.js'
+].map(input).join('\n\n');
 new Function(script);
 const html=`<!doctype html>
 <html lang="ja">
