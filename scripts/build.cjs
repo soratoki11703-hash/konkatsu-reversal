@@ -1,12 +1,17 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const input=name=>fs.readFileSync(path.join(__dirname,'..','src',name),'utf8').trimEnd();
-const illustrations=['confession','proposal','chapel','return','hands','ring','letter','roses'].map(name=>{
- const image=fs.readFileSync(path.join(__dirname,'..','src','scenes',name+'.webp')).toString('base64');
- return '.film-art-'+name+'{background-image:url(data:image/webp;base64,'+image+')}';
-}).join('\n');
-const script=[
- 'data.js','engine.js','art.js','anime.js','gacha.js','score.js','cinema.js','ui.js'
+const illustrations={};
+for(const name of ['scenes','poses']){
+ const dir=path.join(__dirname,'..','src',name);
+ for(const file of fs.readdirSync(dir).filter(f=>/^[\w-]+\.webp$/.test(f)).sort()){
+  const key=path.basename(file,'.webp');
+  if(illustrations[key])throw Error('Duplicate illustration '+key);
+  illustrations[key]='data:image/webp;base64,'+fs.readFileSync(path.join(dir,file)).toString('base64')
+ }
+}
+const script='const illustrations='+JSON.stringify(illustrations)+';\n'+[
+ 'data.js','engine.js','art.js','anime.js','gacha.js','score.js','illustration.js','cinema.js','ui.js'
 ].map(input).join('\n\n');
 new Function(script);
 const html=`<!doctype html>
@@ -19,7 +24,6 @@ const html=`<!doctype html>
 ${input('style.css')}
 ${input('gacha.css')}
 ${input('cinema.css')}
-${illustrations}
 </style>
 </head>
 <body>

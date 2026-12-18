@@ -501,6 +501,7 @@ function route(raw){
  let stay=false;
  if($('cinema')?.open){
   if(a==='skipFilm')finishCinema();
+  if(a==='viewArt')toggleIllustration();
   if(a==='nextFilm')turnCinema(1);
   if(a==='prevFilm')turnCinema(-1);
   return
