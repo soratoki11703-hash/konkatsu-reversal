@@ -105,7 +105,7 @@ function playCinema(replay=false){
  const film=$('cinema');
  if(!film||film.open||!['engaged','exclusive'].includes(s.phase)||!current(s))return;
  if(!replay&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-  sound(s.phase==='engaged'?'ring':'photo');return
+  sound(s.phase==='engaged'?'ring':'match');return
  }
  const book=illustratedStory(s);
  openStory={book,page:0,cache:new Map(),artOnly:false};

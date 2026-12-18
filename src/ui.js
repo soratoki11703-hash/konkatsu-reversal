@@ -1,5 +1,5 @@
 let audioEnabled=false, challenge=false, s=null, saved=null;
-const soundButton=()=>btn('sound',icon(audioEnabled?'sound':'mute'),'mini',false,'aria-label="効果音の切り替え" aria-pressed="'+audioEnabled+'"');
+const soundButton=()=>btn('sound',icon(audioEnabled?'sound':'mute'),'mini',false,'aria-label="効果音の切り替え" aria-pressed="'+audioEnabled+'" title="'+(audioEnabled?'音を消す':'音を出す')+'"');
 function head(){
  if(drawing){
   $('head').innerHTML='<div></div>'+soundButton();return
@@ -318,37 +318,10 @@ function loadGame(){
  const v=read('run');return v?.v===1&&v.phase&&v.player&&v.phase!=='end'?v:null
 }
 function getLinks(){return read('links')||LINKS}
-let toastTimer=null,playedSound=null,nsave=true;
+let toastTimer=null,nsave=true;
 function toast(txt){
  clearTimeout(toastTimer);$('toast').textContent=txt;$('toast').className='visible';
  toastTimer=setTimeout(()=>{$('toast').className=''},2300)
-}
-const activeSounds=new Set();
-function stopSounds(){
- for(const o of activeSounds)o.stop();
- activeSounds.clear()
-}
-function playNotes(notes){
- if(!audioEnabled)return;
- try{
-  const ctx=playedSound||=new (window.AudioContext||window.webkitAudioContext)();
-  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
-  const start=ctx.currentTime;
-  for(const [offset,hz,duration,volume,wave] of notes){
-   const o=ctx.createOscillator(),g=ctx.createGain(),t=start+offset;
-   o.type=wave;o.frequency.value=hz;
-   g.gain.setValueAtTime(.0001,t);
-   g.gain.exponentialRampToValueAtTime(volume,t+.01);
-   g.gain.exponentialRampToValueAtTime(.0001,t+duration);
-   o.connect(g).connect(ctx.destination);
-   o.onended=()=>activeSounds.delete(o);
-   o.start(t);o.stop(t+duration);activeSounds.add(o)
-  }
- }catch{}
-}
-function sound(k){
- const arr=({high:[523,659,784],low:[294,196],photo:[392,523,659,1047],ring:[523,659,784,988,1047,1319],tick:[523]})[k]||[523];
- playNotes(arr.map((hz,i)=>[i*.082,hz,i===arr.length-1&&i>0?.3:.09,.018,'square']))
 }
 function dialog(t,body){
  const d=$('dialog');
@@ -508,7 +481,7 @@ function route(raw){
  }
  if(a==='film'){playCinema(true);return}
  if(drawing&&a!=='sound'&&a!=='reveal')return;
- if(!['say','sound','new','yes','draw','reveal','fixed','sample','opposite','replay'].includes(a))sound('tick');
+ if(!['say','sound','new','start','yes','exclusive','draw','reveal','fixed','sample','opposite','replay','home','welcome','shoot','reply'].includes(a))sound('tick');
  switch(a){
   case 'sound':audioEnabled=!audioEnabled;storeLocal('sound',audioEnabled);if(audioEnabled)sound('high');else stopSounds();head();return;
   case 'challenge':challenge=!challenge;home();return;
@@ -521,8 +494,8 @@ function route(raw){
   case 'home':stopSounds();home();return;
   case 'sample':if(saved)return confirmBox('同じ条件で挑戦しますか？','進行中のデータは上書きされます。','挑戦する','fixed/'+x);
   case 'fixed':start(x[0],false);playDraw(initGame(+x.slice(1),x[0]));return;
-  case 'new':if(saved)return confirmBox('新しい人生を始めますか？','進行中のデータは新しいプレイで上書きされます。','始める','start/'+x);start(x);return;
-  case 'start':start(x);return;
+  case 'new':if(saved){sound('tick');return confirmBox('新しい人生を始めますか？','進行中のデータは新しいプレイで上書きされます。','始める','start/'+x)}
+  case 'start':sound('start');start(x);return;
   case 'resume':s=saved;break;
   case 'replay':case 'opposite':{
     const game=replayGame(s,a==='opposite');
@@ -532,8 +505,8 @@ function route(raw){
     if(document.body.className==='lottery')playDraw(initGame(crypto.getRandomValues(new Uint32Array(1))[0],x,challenge));
     return;
   case 'reveal':finishDraw(true);return;
-  case 'welcome':if(s?.phase==='drawn')welcome();return;
-  case 'shoot':if(s?.phase!=='drawn')return;stopSounds();shoot(s);sound(s.photo>s.birth?'ring':'photo');break;
+  case 'welcome':if(s?.phase==='drawn'){stopSounds();sound('tick');welcome()}return;
+  case 'shoot':if(s?.phase!=='drawn')return;stopSounds();shoot(s);sound(s.photo>s.birth?'photoUp':'photo');break;
   case 'find':if(s.phase!=='profile'&&!(s.phase==='hub'&&!active(s).length))return;board(s);break;
   case 'pick':case 'want':{
    let list=a==='pick'?s.selected:s.want;
@@ -542,7 +515,9 @@ function route(raw){
    stay=true;break
   }
   case 'meet':meetings(s);break;
-  case 'reply':if(!s.want.length)return confirmBox('全員を見送りますか？','お断りの返事を仲人からお伝えします。','見送る','skip');sendReplies(s);break;
+  case 'reply':
+    if(!s.want.length){sound('tick');return confirmBox('全員を見送りますか？','お断りの返事を仲人からお伝えします。','見送る','skip')}
+    sendReplies(s);sound(s.meet.some(id=>byId(s,id).status==='dating')?'match':'tick');break;
   case 'skip':sendReplies(s);break;
   case 'hub':hub(s);break;
   case 'fresh':return confirmBox('お相手を探し直す',s.day+77>180?'残り日数が足りないため、現在の交際を終えると活動終了になります。':'現在の仮交際はすべて終わります。','交際を終える','again');
@@ -555,7 +530,13 @@ function route(raw){
   case 'date':beginDate(s,s.focus,n);break;
   case 'talk':s.phase='talk';break;
   case 'hint':askHint(s);stay=true;break;
-  case 'say':answer(s,n);sound(s.date.feedback.hit?'high':s.date.feedback.poor?'low':'tick');break;
+  case 'say':{
+    if(s.phase!=='talk'||s.date.feedback)return;
+    answer(s,n);
+    const f=s.date.feedback;
+    if(!f)return;
+    sound(tier(s)>f.ti?'rankUp':f.hit?'high':f.poor?'low':'tick',s.date.combo);break
+  }
   case 'next':proceed(s);break;
   case 'after':afterDate(s);break;
   case 'againDate':
@@ -587,4 +568,5 @@ document.addEventListener('keydown',e=>{
  if(!s.date.feedback&&/^[123]$/.test(e.key)){e.preventDefault();route('say/'+s.date.cards[s.date.step].order[+e.key-1])}
  else if(s.date.feedback&&e.key==='Enter'){e.preventDefault();route('next')}
 });
-audioEnabled=!!read('sound');saved=loadGame();home();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSounds()});
+audioEnabled=read('sound')!==false;saved=loadGame();home();

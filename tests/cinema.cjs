@@ -101,7 +101,7 @@ const flushed=()=>new Promise(resolve=>setImmediate(resolve));
  playCinema();finishCinema();
  reduced=true;playCinema();assert.ok(!film.open);
  playCinema(true);assert.ok(film.open);
- assert.deepEqual(cues.slice(-2),['photo',false]);
+ assert.deepEqual(cues.slice(-2),['match',false]);
  finishCinema();await flushed();
  console.log('OK — 1,024組・160ポーズ・専用画6枚、全25通りの演出選択、旧セーブ、絵だけ表示、ページ送り、読み込み中の再操作')
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1955,15 +1955,124 @@ function expressionBubble(name){
  </svg>`
 }
 
+// One context for short effects and the two story scores. Only create it on interaction.
+let playedSound=null;
+const activeSounds=new Set(),noiseBuffers=new WeakMap();
+const effectGain=1.5; // Leave headroom for the layered capsule and shutter transients.
+function audioContext(){
+ if(!audioEnabled||document.hidden)return null;
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!playedSound&&!Audio)return null;
+ const ctx=playedSound||=new Audio();
+ if((ctx.state==='suspended'||ctx.state==='interrupted')&&!ctx.startRendering)ctx.resume().catch(()=>{});
+ return ctx
+}
+function stopSounds(){
+ for(const source of activeSounds)source.stop();
+ activeSounds.clear()
+}
+// A local noise bed for plastic, air and shutter transients. Never advance a game roll.
+function noiseBuffer(ctx){
+ if(!noiseBuffers.has(ctx)){
+  const buf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+  const data=buf.getChannelData(0),random=prng(1936);
+  for(let i=0;i<data.length;i++)data[i]=random()*2-1;
+  noiseBuffers.set(ctx,buf)
+ }
+ return noiseBuffers.get(ctx)
+}
+function playEffect(compose){
+ try{
+  const ctx=audioContext();
+  if(!ctx)return;
+  const start=ctx.currentTime,hz=note=>440*2**((note-69)/12);
+  // Schedule the entire gesture on the audio clock, including its quiet gaps.
+  function voice(source,output,at,length,peak,attack,pan){
+   const t=start+at,end=t+length,g=ctx.createGain();
+   g.gain.setValueAtTime(0,t);
+   g.gain.linearRampToValueAtTime(peak*effectGain,t+attack);
+   g.gain.exponentialRampToValueAtTime(peak*effectGain*.002,end);
+   g.gain.linearRampToValueAtTime(0,end+.004);
+   output.connect(g);
+   if(pan&&ctx.createStereoPanner){
+    const p=ctx.createStereoPanner();p.pan.value=pan;g.connect(p).connect(ctx.destination)
+   }else g.connect(ctx.destination);
+   source.onended=()=>{activeSounds.delete(source);source.disconnect()};
+   source.start(t);source.stop(end+.005);activeSounds.add(source)
+  }
+  function tone(at,from,to,length,peak,wave='sine',pan=0,attack=.003){
+   const o=ctx.createOscillator();o.type=wave;
+   o.frequency.setValueAtTime(from,start+at);
+   if(from!==to)o.frequency.exponentialRampToValueAtTime(to,start+at+length*.72);
+   voice(o,o,at,length,peak,attack,pan)
+  }
+  function air(at,from,to,length,peak,attack=.002,pan=0){
+   const source=ctx.createBufferSource(),f=ctx.createBiquadFilter();
+   source.buffer=noiseBuffer(ctx);f.type='bandpass';f.Q.value=1.1;
+   f.frequency.setValueAtTime(from,start+at);
+   f.frequency.exponentialRampToValueAtTime(to,start+at+length*.8);
+   source.connect(f);voice(source,f,at,length,peak,attack,pan)
+  }
+  function bell(at,note,length,peak,pan=0){
+   const f=hz(note);
+   tone(at,f,f,length,peak,'sine',pan);
+   tone(at,f*2.012,f*2.003,length*.62,peak*.29,'sine',pan);
+   tone(at,f*3.98,f*3.98,length*.22,peak*.12,'sine',-pan)
+  }
+  function chord(at,notes,length,peak){
+   notes.forEach((n,i)=>tone(at+i*.012,hz(n),hz(n),length,peak,'triangle',i%2?.32:-.32,.028))
+  }
+  compose({tone,air,bell,chord})
+ }catch{
+  // The game remains playable in browsers that block Web Audio.
+ }
+}
+
+function sound(kind,combo=1){
+ playEffect(({tone,air,bell,chord})=>{
+  function flourish(at){
+   [72,76,79,84,88].forEach((n,i)=>bell(at+i*.073,n,i===4?.62:.32,.082,i%2?.26:-.26));
+   chord(at+.29,[48,60,67],.62,.055)
+  }
+  switch(kind){
+   case 'tick':
+    tone(0,790,520,.071,.055,'triangle');tone(.009,1060,810,.055,.023);break;
+   case 'start':
+    bell(0,72,.21,.076);bell(.075,79,.31,.082);break;
+   case 'photo':case 'photoUp':
+    // Two curtains of a camera shutter, then a glint on the new portrait.
+    air(0,3700,900,.075,.38);tone(0,530,180,.077,.13,'triangle');
+    air(.083,1450,5100,.093,.34);tone(.083,930,530,.05,.083,'triangle');
+    if(kind==='photoUp')flourish(.19);
+    else bell(.18,83,.39,.066);
+    break;
+   case 'high':{
+    const root=[72,74,76][Math.min(2,Math.max(0,combo-1))];
+    bell(0,root,.18,.077);bell(.082,root+7,.35,.085);
+    if(combo>=3)bell(.166,root+12,.43,.055);
+    break
+   }
+   case 'low':
+    tone(0,392,322,.17,.068,'triangle');tone(.092,294,246,.21,.061);break;
+   case 'rankUp':flourish(0);break;
+   case 'match':case 'ring':
+    chord(.045,[53,60,69],.88,.049);
+    [72,77,81,84].forEach((n,i)=>bell(i*.107,n,.65,.078,i%2?.3:-.3));
+    if(kind==='ring'){chord(.59,[48,55,64,71],1.1,.051);bell(.6,88,1.24,.083)}
+    break
+  }
+ })
+}
+
 // Cosmetic effects never consume a game roll. Times are in milliseconds.
 const reveals=[
- {open:1040, glyph:'✧', count:9,  notes:[392,523], message:'Fからの大逆転、ここからが勝負！'},
- {open:1130, glyph:'✦', count:13, notes:[392,494,587], message:'小さな一歩が、未来を変える。'},
- {open:1230, glyph:'❖', count:16, notes:[440,554,659,880], message:'次は撮影。笑顔で第一印象を磨こう！'},
- {open:1360, glyph:'✶', count:20, notes:[523,659,784,1047], message:'チャンス到来！ 自分らしく始めよう。'},
- {open:1530, glyph:'★', count:25, notes:[494,622,740,988,1245], message:'好スタート！ 撮影でAを狙おう。'},
- {open:1760, glyph:'♥', count:31, notes:[523,659,784,988,1047,1319], message:'あと一歩で最高ランク。撮影に期待！'},
- {open:2050, glyph:'✦', count:42, notes:[523,659,784,1047,1319,1568,2093], message:'最高のSランク！ いよいよ運命の出会いへ。'}
+ {open:1040, glyph:'✧', count:9,  rise:[], melody:[67,72], message:'Fからの大逆転、ここからが勝負！'},
+ {open:1130, glyph:'✦', count:13, rise:[67], melody:[67,71,74], message:'小さな一歩が、未来を変える。'},
+ {open:1230, glyph:'❖', count:16, rise:[64,69], melody:[69,76,73,81], message:'次は撮影。笑顔で第一印象を磨こう！'},
+ {open:1360, glyph:'✶', count:20, rise:[67,72,76], melody:[72,76,79,76,84], message:'チャンス到来！ 自分らしく始めよう。'},
+ {open:1530, glyph:'★', count:25, rise:[66,71,75,78,83], melody:[71,75,78,83,82,87], message:'好スタート！ 撮影でAを狙おう。'},
+ {open:1760, glyph:'♥', count:31, rise:[65,69,72,76,77,81], melody:[69,72,77,81,84,89], message:'あと一歩で最高ランク。撮影に期待！'},
+ {open:2050, glyph:'✦', count:42, rise:[60,64,67,71,74,76,79,83,86,91], melody:[67,72,76,79,84,88,91], message:'最高のSランク！ いよいよ運命の出会いへ。'}
 ];
 let drawing=null;
 const crown='<svg class="fate-crown" viewBox="0 0 84 47" fill="#ffe58b" stroke="#aa641b" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M15 39 7 12 27 24 42 5 57 24 77 12 69 39Z"/><path d="M15 36H69V43H15Z" fill="#fff1b7"/><circle cx="7" cy="10" r="4"/><circle cx="77" cy="10" r="4"/><circle cx="42" cy="5" r="4"/><path d="M42 16 48 24 42 32 36 24Z" fill="#ff6382"/></svg>';
@@ -1980,6 +2089,7 @@ function playDraw(game){
  if(drawing)return;
  // Persist the result on the first press. Reloading or skipping cannot redraw.
  saveRun(game);
+ stopSounds();
  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
    s=game;render();drawChime(s.birth,true);return
  }
@@ -2042,32 +2152,82 @@ function drawn(){
  </section>`
 }
 
-// A short wind-up, a gap just before opening, then the rank's own cadence.
+// Musical pitches use MIDI note numbers. All offsets below are in seconds.
 function drawChime(level,revealed){
- const {open,notes}=reveals[level];
- if(!revealed){
-   const clicks=[196,247,294,392,523];
-   const rise=notes.slice(0,level+1);
-   playNotes(clicks.map((hz,i)=>[i*.081,hz,.085,.035,'triangle'])
-     .concat(rise.map((hz,i)=>[.54+i*.132,hz,.21,.043,'sine']),
-       [[open/1000,196,.36,.07,'triangle']]));
+ const {open,rise,melody}=reveals[level],split=open/1000;
+ playEffect(({tone,air,bell,chord})=>{
+  if(!revealed){
+   // Ratchet on the crank, then the drop and the two contacts in capsule-drop.
+   tone(0,290,95,.16,.19,'triangle');
+   [0,.085,.159,.222,.276,.322,.364].forEach((t,i)=>{
+    const pan=i%2?.22:-.22;
+    air(t,2600+i*280,730,.053,.32,.001,pan);
+    tone(t,610+i*67,350+i*27,.051,i%2?.091:.125,'triangle',pan);
+    // Lighter return click on the other side of the mechanism.
+    air(t+.026,1540,3500,.038,.22,.001,-pan);
+    tone(t+.026,i%2?460:387,240,.072,.064,'triangle',-pan)
+   });
+   air(.35,2900,480,.3,.18,.145);
+   tone(.38,870,246,.28,.064,'sine',0,.08);
+   tone(.606,320,72,.272,.22);air(.606,1580,440,.096,.34);
+   tone(.618,642,320,.105,.104,'triangle');
+   tone(.811,461,308,.11,.106,'triangle');air(.81,2400,870,.066,.19);
+   // The seam grows brighter, then everything goes quiet before the shell splits.
+   const hold=level===MAX_TIER?.18:.075,span=split-.84-hold;
+   rise.forEach((n,i)=>bell(.84+span*i/rise.length,n,Math.min(.22,span*(1-i/rise.length)),.065,i%2?.4:-.4));
+   if(level>=3)air(.84,510,4700,span,.101,span*.75);
+   if(level===5){
+    tone(.942,190,95,.174,.166);tone(1.104,203,114,.211,.127)
+   }
+   if(level===MAX_TIER)chord(.87,[43,55,62],.88,.062);
+   tone(split,310,82,.24,.19,'triangle');
+   tone(split+.016,550,1370,.16,.1);
+   air(split,3900,810,.135,.36,.002,-.28);
+   air(split+.052,1030,5400,.22,.23,.014,.33);
    return
- }
- const score=notes.map((hz,i)=>[i*.075,hz,.42,.057,'sine']);
- if(level>=4){
-   const end=(notes.length-1)*.075;
-   for(const hz of notes.slice(0,3))score.push([end,hz/2,.72,.045,'triangle']);
-   if(level===MAX_TIER)score.push([end+.16,1568,.5,.032,'sine'],[end+.27,2093,.8,.03,'sine'])
- }
- playNotes(score)
+  }
+  // The last note and the bass land with the badge in stamp-rank.
+  const stamp=.42;
+  melody.forEach((n,i)=>{
+   const t=stamp*i/(melody.length-1),last=i===melody.length-1;
+   bell(t,n,last?.28+level*.108:.235+level*.035,last?.129:.1,(i%2?1:-1)*level*.069)
+  });
+  tone(stamp,218,76,.16+level*.028,.12+level*.012);
+  if(level>=2){
+   const harmony=[null,null,[57,64],[48,60,67],[47,59,66,75],[41,53,60,69],[36,48,55,64,71]];
+   chord(stamp,harmony[level],.36+level*.102,.062)
+  }
+  if(level>=4){
+   air(.305,780,6200,.46,.137,.118);
+   // Foil sweep (B), paired hearts (A), and a second answering phrase for S.
+   if(level===4)[90,87,95].forEach((n,i)=>bell(.585+i*.105,n,.44+i*.069,.061,i%2?.56:-.56));
+   if(level===5){
+    [.67,.895].forEach((t,i)=>{
+     const side=i?.43:-.43;
+     tone(t,231,101,.26,.177);
+     bell(t,81+i*3,.68,.09,side);bell(t+.041,89+i*4,.75,.065,side)
+    })
+   }
+   if(level===MAX_TIER){
+    chord(0,[43,55,62,71],.49,.055);
+    chord(.755,[43,55,62,69],.57,.06);
+    [88,91,93,91,96].forEach((n,i)=>bell(.585+i*.13,n,.49+i*.076,.069,i%2?.58:-.58));
+    // Second downbeat. Hold a warm C6 under a cascade of high notes.
+    air(.82,540,7100,.92,.1,.273);
+    tone(1.091,156,64,.55,.18);
+    chord(1.1,[48,55,60,64,69,76],.97,.069);
+    bell(1.105,84,.98,.113);
+    [100,96,93,91,88,84,91,96].forEach((n,i)=>bell(1.16+i*.052,n,.47,.041-i*.003,.7-i*.2))
+   }
+  }
+ })
 }
 
 // Original eight-second cues. The opening phrase returns a major third higher on the rooftop.
 function scoreCinema(engaged){
- if(!audioEnabled)return;
  try{
-  const ctx=playedSound||=new (window.AudioContext||window.webkitAudioContext)();
-  if(ctx.state==='suspended'&&!ctx.startRendering)ctx.resume().catch(()=>{});
+  const ctx=audioContext();
+  if(!ctx)return;
   const random=prng(427),bus=ctx.createGain(),master=ctx.createGain();
   const noise=(seconds,decay)=>{
    const buf=ctx.createBuffer(2,Math.round(ctx.sampleRate*seconds),ctx.sampleRate);
@@ -2335,7 +2495,7 @@ function playCinema(replay=false){
  const film=$('cinema');
  if(!film||film.open||!['engaged','exclusive'].includes(s.phase)||!current(s))return;
  if(!replay&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-  sound(s.phase==='engaged'?'ring':'photo');return
+  sound(s.phase==='engaged'?'ring':'match');return
  }
  const book=illustratedStory(s);
  openStory={book,page:0,cache:new Map(),artOnly:false};
@@ -2363,7 +2523,7 @@ function playCinema(replay=false){
 }
 
 let audioEnabled=false, challenge=false, s=null, saved=null;
-const soundButton=()=>btn('sound',icon(audioEnabled?'sound':'mute'),'mini',false,'aria-label="効果音の切り替え" aria-pressed="'+audioEnabled+'"');
+const soundButton=()=>btn('sound',icon(audioEnabled?'sound':'mute'),'mini',false,'aria-label="効果音の切り替え" aria-pressed="'+audioEnabled+'" title="'+(audioEnabled?'音を消す':'音を出す')+'"');
 function head(){
  if(drawing){
   $('head').innerHTML='<div></div>'+soundButton();return
@@ -2682,37 +2842,10 @@ function loadGame(){
  const v=read('run');return v?.v===1&&v.phase&&v.player&&v.phase!=='end'?v:null
 }
 function getLinks(){return read('links')||LINKS}
-let toastTimer=null,playedSound=null,nsave=true;
+let toastTimer=null,nsave=true;
 function toast(txt){
  clearTimeout(toastTimer);$('toast').textContent=txt;$('toast').className='visible';
  toastTimer=setTimeout(()=>{$('toast').className=''},2300)
-}
-const activeSounds=new Set();
-function stopSounds(){
- for(const o of activeSounds)o.stop();
- activeSounds.clear()
-}
-function playNotes(notes){
- if(!audioEnabled)return;
- try{
-  const ctx=playedSound||=new (window.AudioContext||window.webkitAudioContext)();
-  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
-  const start=ctx.currentTime;
-  for(const [offset,hz,duration,volume,wave] of notes){
-   const o=ctx.createOscillator(),g=ctx.createGain(),t=start+offset;
-   o.type=wave;o.frequency.value=hz;
-   g.gain.setValueAtTime(.0001,t);
-   g.gain.exponentialRampToValueAtTime(volume,t+.01);
-   g.gain.exponentialRampToValueAtTime(.0001,t+duration);
-   o.connect(g).connect(ctx.destination);
-   o.onended=()=>activeSounds.delete(o);
-   o.start(t);o.stop(t+duration);activeSounds.add(o)
-  }
- }catch{}
-}
-function sound(k){
- const arr=({high:[523,659,784],low:[294,196],photo:[392,523,659,1047],ring:[523,659,784,988,1047,1319],tick:[523]})[k]||[523];
- playNotes(arr.map((hz,i)=>[i*.082,hz,i===arr.length-1&&i>0?.3:.09,.018,'square']))
 }
 function dialog(t,body){
  const d=$('dialog');
@@ -2872,7 +3005,7 @@ function route(raw){
  }
  if(a==='film'){playCinema(true);return}
  if(drawing&&a!=='sound'&&a!=='reveal')return;
- if(!['say','sound','new','yes','draw','reveal','fixed','sample','opposite','replay'].includes(a))sound('tick');
+ if(!['say','sound','new','start','yes','exclusive','draw','reveal','fixed','sample','opposite','replay','home','welcome','shoot','reply'].includes(a))sound('tick');
  switch(a){
   case 'sound':audioEnabled=!audioEnabled;storeLocal('sound',audioEnabled);if(audioEnabled)sound('high');else stopSounds();head();return;
   case 'challenge':challenge=!challenge;home();return;
@@ -2885,8 +3018,8 @@ function route(raw){
   case 'home':stopSounds();home();return;
   case 'sample':if(saved)return confirmBox('同じ条件で挑戦しますか？','進行中のデータは上書きされます。','挑戦する','fixed/'+x);
   case 'fixed':start(x[0],false);playDraw(initGame(+x.slice(1),x[0]));return;
-  case 'new':if(saved)return confirmBox('新しい人生を始めますか？','進行中のデータは新しいプレイで上書きされます。','始める','start/'+x);start(x);return;
-  case 'start':start(x);return;
+  case 'new':if(saved){sound('tick');return confirmBox('新しい人生を始めますか？','進行中のデータは新しいプレイで上書きされます。','始める','start/'+x)}
+  case 'start':sound('start');start(x);return;
   case 'resume':s=saved;break;
   case 'replay':case 'opposite':{
     const game=replayGame(s,a==='opposite');
@@ -2896,8 +3029,8 @@ function route(raw){
     if(document.body.className==='lottery')playDraw(initGame(crypto.getRandomValues(new Uint32Array(1))[0],x,challenge));
     return;
   case 'reveal':finishDraw(true);return;
-  case 'welcome':if(s?.phase==='drawn')welcome();return;
-  case 'shoot':if(s?.phase!=='drawn')return;stopSounds();shoot(s);sound(s.photo>s.birth?'ring':'photo');break;
+  case 'welcome':if(s?.phase==='drawn'){stopSounds();sound('tick');welcome()}return;
+  case 'shoot':if(s?.phase!=='drawn')return;stopSounds();shoot(s);sound(s.photo>s.birth?'photoUp':'photo');break;
   case 'find':if(s.phase!=='profile'&&!(s.phase==='hub'&&!active(s).length))return;board(s);break;
   case 'pick':case 'want':{
    let list=a==='pick'?s.selected:s.want;
@@ -2906,7 +3039,9 @@ function route(raw){
    stay=true;break
   }
   case 'meet':meetings(s);break;
-  case 'reply':if(!s.want.length)return confirmBox('全員を見送りますか？','お断りの返事を仲人からお伝えします。','見送る','skip');sendReplies(s);break;
+  case 'reply':
+    if(!s.want.length){sound('tick');return confirmBox('全員を見送りますか？','お断りの返事を仲人からお伝えします。','見送る','skip')}
+    sendReplies(s);sound(s.meet.some(id=>byId(s,id).status==='dating')?'match':'tick');break;
   case 'skip':sendReplies(s);break;
   case 'hub':hub(s);break;
   case 'fresh':return confirmBox('お相手を探し直す',s.day+77>180?'残り日数が足りないため、現在の交際を終えると活動終了になります。':'現在の仮交際はすべて終わります。','交際を終える','again');
@@ -2919,7 +3054,13 @@ function route(raw){
   case 'date':beginDate(s,s.focus,n);break;
   case 'talk':s.phase='talk';break;
   case 'hint':askHint(s);stay=true;break;
-  case 'say':answer(s,n);sound(s.date.feedback.hit?'high':s.date.feedback.poor?'low':'tick');break;
+  case 'say':{
+    if(s.phase!=='talk'||s.date.feedback)return;
+    answer(s,n);
+    const f=s.date.feedback;
+    if(!f)return;
+    sound(tier(s)>f.ti?'rankUp':f.hit?'high':f.poor?'low':'tick',s.date.combo);break
+  }
   case 'next':proceed(s);break;
   case 'after':afterDate(s);break;
   case 'againDate':
@@ -2951,7 +3092,8 @@ document.addEventListener('keydown',e=>{
  if(!s.date.feedback&&/^[123]$/.test(e.key)){e.preventDefault();route('say/'+s.date.cards[s.date.step].order[+e.key-1])}
  else if(s.date.feedback&&e.key==='Enter'){e.preventDefault();route('next')}
 });
-audioEnabled=!!read('sound');saved=loadGame();home();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSounds()});
+audioEnabled=read('sound')!==false;saved=loadGame();home();
 
 
 })();

@@ -1,9 +1,8 @@
 // Original eight-second cues. The opening phrase returns a major third higher on the rooftop.
 function scoreCinema(engaged){
- if(!audioEnabled)return;
  try{
-  const ctx=playedSound||=new (window.AudioContext||window.webkitAudioContext)();
-  if(ctx.state==='suspended'&&!ctx.startRendering)ctx.resume().catch(()=>{});
+  const ctx=audioContext();
+  if(!ctx)return;
   const random=prng(427),bus=ctx.createGain(),master=ctx.createGain();
   const noise=(seconds,decay)=>{
    const buf=ctx.createBuffer(2,Math.round(ctx.sampleRate*seconds),ctx.sampleRate);

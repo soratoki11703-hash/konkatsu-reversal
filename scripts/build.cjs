@@ -11,7 +11,7 @@ for(const name of ['scenes','poses']){
  }
 }
 const script='const illustrations='+JSON.stringify(illustrations)+';\n'+[
- 'data.js','engine.js','art.js','anime.js','gacha.js','score.js','illustration.js','cinema.js','ui.js'
+ 'data.js','engine.js','art.js','anime.js','sfx.js','gacha.js','score.js','illustration.js','cinema.js','ui.js'
 ].map(input).join('\n\n');
 new Function(script);
 const html=`<!doctype html>
