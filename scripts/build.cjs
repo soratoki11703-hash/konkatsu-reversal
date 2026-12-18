@@ -1,11 +1,12 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const input=name=>fs.readFileSync(path.join(__dirname,'..','src',name),'utf8').trimEnd();
-const plates=['confession','proposal','chapel','return'].map(name=>
- 'data:image/webp;base64,'+fs.readFileSync(path.join(__dirname,'..','src','scenes',name+'.webp')).toString('base64'));
-const script='const filmPlates='+JSON.stringify(plates)+';\n'+[
- 'data.js','engine.js','art.js','anime.js','gacha.js','casting.js','gift.js',
- 'actors.js','score.js','scenery.js','cinema.js','ui.js'
+const illustrations=['confession','proposal','chapel','return','hands','ring','letter','roses'].map(name=>{
+ const image=fs.readFileSync(path.join(__dirname,'..','src','scenes',name+'.webp')).toString('base64');
+ return '.film-art-'+name+'{background-image:url(data:image/webp;base64,'+image+')}';
+}).join('\n');
+const script=[
+ 'data.js','engine.js','art.js','anime.js','gacha.js','score.js','cinema.js','ui.js'
 ].map(input).join('\n\n');
 new Function(script);
 const html=`<!doctype html>
@@ -18,6 +19,7 @@ const html=`<!doctype html>
 ${input('style.css')}
 ${input('gacha.css')}
 ${input('cinema.css')}
+${illustrations}
 </style>
 </head>
 <body>

@@ -234,7 +234,7 @@ function recap(){
  ${action(forward+key('after',next+' '+icon('next'),forward?'white':''))}</div>`
 }
 function replayFilmButton(){
- return '<div class="backline">'+btn('film','▶　もう一度演出を見る','subtle')+'</div>'
+ return '<div class="backline">'+btn('film',s.phase==='exclusive'?'告白を読み返す':'プロポーズを読み返す','subtle')+'</div>'
 }
 function steadyView(){
  let c=current(s);
@@ -499,7 +499,12 @@ async function copyResults(){
 function route(raw){
  const [a,x]=raw.split('/'),n=+x;
  let stay=false;
- if($('cinema')?.open){if(a==='skipFilm')finishCinema();return}
+ if($('cinema')?.open){
+  if(a==='skipFilm')finishCinema();
+  if(a==='nextFilm')turnCinema(1);
+  if(a==='prevFilm')turnCinema(-1);
+  return
+ }
  if(a==='film'){playCinema(true);return}
  if(drawing&&a!=='sound'&&a!=='reveal')return;
  if(!['say','sound','new','yes','draw','reveal','fixed','sample','opposite','replay'].includes(a))sound('tick');
