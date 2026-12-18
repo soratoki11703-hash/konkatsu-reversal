@@ -4,11 +4,21 @@
 
 ## 遊ぶ
 
+[Firebase Hostingで遊ぶ](https://konkatsu-reversal.web.app/)　／　[婚活ランキング](https://konkatsu-reversal.web.app/profiles.html?ranking=M)
+
+セーブデータはプレイしたブラウザと公開元ごとに保存されます。別のドメインで始めたプレイの続きは、元のURLから開いてください。
+
+オフラインでも次の手順で遊べます。
+
 1. GitHubの「Code」から「Download ZIP」を選び、ダウンロードしたファイルを展開します。
 2. 展開したフォルダの `index.html` をブラウザで開きます。
 3. 主人公の性別を選び、運命ガチャを引きます。「相談所へ行く」からプロフィール写真を撮り、お見合いへ進みます。
 
 ゲーム本体は `index.html` だけで動作します。人物や背景の画像はファイル内に収録しています。進行状況はブラウザに自動保存されますが、端末やブラウザの設定によっては保存できません。
+
+## Firebase Hostingへの公開
+
+ゲームを更新したら `node scripts/build.cjs` で4ページを生成します。Firebase CLI でログインした状態で `firebase deploy --only hosting --project konkatsu-reversal` を実行すると、公開前に `scripts/hosting.cjs` が配布用のHTMLだけを `dist/` にコピーします。
 
 ## 縦画面での操作
 
