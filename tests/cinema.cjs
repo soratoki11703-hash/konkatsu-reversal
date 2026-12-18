@@ -23,7 +23,12 @@ const illustrations=JSON.parse(match[1]);
 for(const [key,img] of Object.entries(illustrations)){
  const bytes=Buffer.from(img.split(',')[1],'base64');
  assert.equal(bytes.toString('ascii',8,12),'WEBP',key);
- assert.equal(bytes.readUInt32LE(4)+8,bytes.length,key)
+ assert.equal(bytes.readUInt32LE(4)+8,bytes.length,key);
+ if(/^[MF]\d\d-/.test(key)){
+  // The pose must composite over every background. Check the WebP alpha flag.
+  const type=bytes.toString('ascii',12,16);
+  assert.ok((type==='VP8X'&&bytes[20]&16)||(type==='VP8L'&&bytes[24]&16),'Opaque pose: '+key)
+ }
 }
 const game={
  document:{getElementById:id=>id==='cinema'?film:null,createElement:node},
@@ -44,7 +49,18 @@ const dedicated={
  'M22/F10/confession':'hiroshi-sunset','M22/F10/proposal/ring':'hiroshi-night',
  'M22/F22/confession':'midori-sunset','M22/F22/return/letter':'midori-letter'
 };
-assert.equal(men.length*women.length,1024);
+const pairs=men.length*women.length,poseCount=men.length*3+women.length*2;
+assert.ok(pairs>0);
+// Catch stale standalone galleries, including reordered characters or missing poses.
+const gallery=read('couple-gallery.html');
+assert.ok(gallery.includes('const castIds='+JSON.stringify(castIds)+';'));
+assert.ok(gallery.includes('const castNames='+JSON.stringify(castNames)+';'));
+assert.ok(gallery.includes(read('src/illustration.js').trimEnd()));
+const galleryImages=JSON.parse(gallery.match(/^const illustrations=(\{.*\});$/m)[1]);
+assert.deepEqual(Object.keys(galleryImages).sort(),Object.keys(illustrations).sort());
+for(const key of Object.keys(illustrations)){
+ assert.ok(galleryImages[key]===illustrations[key],'Gallery mismatch: '+key)
+}
 const used=new Set();
 for(const man of men)for(const woman of women){
  const m=castIds[man.cast],f=castIds[woman.cast];
@@ -58,7 +74,7 @@ for(const man of men)for(const woman of women){
   for(const k of keys){assert.ok(illustrations[k],k);used.add(k)}
  }
 }
-assert.equal([...used].filter(key=>/^[MF]\d\d-/.test(key)).length,160);
+assert.equal([...used].filter(key=>/^[MF]\d\d-/.test(key)).length,poseCount);
 const flushed=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
  for(const player of people){
@@ -103,5 +119,5 @@ const flushed=()=>new Promise(resolve=>setImmediate(resolve));
  playCinema(true);assert.ok(film.open);
  assert.deepEqual(cues.slice(-2),['match',false]);
  finishCinema();await flushed();
- console.log('OK — 1,024組・160ポーズ・専用画6枚、全25通りの演出選択、旧セーブ、絵だけ表示、ページ送り、読み込み中の再操作')
+ console.log('OK — '+pairs.toLocaleString('ja-JP')+'組・'+poseCount+'ポーズ・専用画6枚、ギャラリー照合、全25通りの演出選択、旧セーブ、絵だけ表示、ページ送り、読み込み中の再操作')
 })().catch(e=>{console.error(e);process.exitCode=1});

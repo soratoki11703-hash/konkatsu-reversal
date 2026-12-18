@@ -22,16 +22,25 @@ const steady=c=>c.status==='steady';
 const visibleWish=(c,i)=>memories[i][3][c.mem[i]];
 const castIds=castData.map(row=>row[0]);
 const castNames=castData.map(row=>row[1]);
-const castRanks=castData.map(row=>RANK.indexOf(row[2]));
 function profileFor(cast){
  const [age,height,job,salary,hobby,intro]=castProfiles[castIds[cast]];
  return {age,height,job,salary,hobby:[hobby,intro]}
 }
-// Old saves keep the exact people, progress, photo ranks and earned funds.
+// Old saves keep the exact people, progress, opening rank and earned funds.
 // A portrait from before the catalogue has no ID, so leave that person alone.
 function syncProfiles(run){
  for(const person of [run.player,...(run.people||[])]){
-  if(Number.isInteger(person.cast)&&castIds[person.cast])Object.assign(person,profileFor(person.cast))
+  if(Number.isInteger(person.cast)&&castIds[person.cast]){
+   Object.assign(person,profileFor(person.cast));
+   if(person!==run.player)person.rank=castRanks[person.cast]
+  }
+ }
+ // Bring the next introductions up to date without redrawing the current board.
+ if(run.introDecks){
+  const available=pools[female(run)?'m':'f'];
+  for(const deck of Object.values(run.introDecks)){
+   for(const cast of available)if(!deck.includes(cast))deck.push(cast)
+  }
  }
  return run
 }
@@ -44,15 +53,18 @@ castIds.forEach((id,i)=>{
  pools[g].push(i);
  tierPools[g][castRanks[i]].push(i)
 });
-// Keep the original tier odds and random stream for salary, skills, and fixed routes.
+// Sample routes pin their cast and the original introductions, never a rank.
+const sampleIds={7349:{m:'M20',f:'F10'},4:{m:'M18',f:'F21'}};
 const drawSlots=[0,0,1,1,2,2,2,3,3,3,4,4,4,5,5,6,6];
-function initGame(seed,g,challenge=false,prior=null){
+function initGame(seed,g,challenge=false,prior=null,sample=false){
  const rng=prng(seed),pool=tierPools[g][challenge?0:pick(rng,drawSlots)];
- const cast=pick(rng,pool),birth=castRanks[cast],photo=birth;
+ const draw=pick(rng,pool);
+ const cast=sample?castIds.indexOf(sampleIds[seed][g]):draw;
+ const birth=prior?.birth??castRanks[cast],photo=birth;
  const face=int(rng,1,990000);
  skipOldRolls(rng,4);
  let player={g,cast,name:castNames[cast],face,...profileFor(cast),skill:int(rng,0,7),quirk:int(rng,0,7)};
- if(prior?.birth===birth)player={...prior.player};
+ if(prior)player={...prior.player};
  rng(); // Former photo roll. The actual studio bonus is resolved in shoot().
  let fund=10000*Math.round(player.salary*int(rng,5,13)*.01);
  let s={v:1,seed,challenge,player,birth,photo,score:photo*TIER_STEP+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
@@ -61,12 +73,16 @@ function initGame(seed,g,challenge=false,prior=null){
  stats:{met:0,dated:0,dates:0,autoDates:0,turns:0,hits:0,wrong:0,missRow:0,combo:0,hints:0,types:[0,0,0,0,0],mem:0,attempts:0,loss:0},
  events:[],bag:{},notice:'',plan:0,ring:0,review:false};
 
+ if(sample){s.sample=true;s.ageMode='all'}
  return s
+}
+function sampleGame(seed,g){
+ return initGame(seed,g,false,null,!!sampleIds[seed])
 }
 function replayGame(s,opposite){
  const g=opposite?(female(s)?'m':'f'):s.player.g;
- const replay=initGame(s.seed,g,s.challenge,opposite?null:s);
- if(s.ageMode==='all')replay.ageMode='all';
+ const replay=initGame(s.seed,g,s.challenge,opposite?null:s,!!s.sample);
+ replay.ageMode=s.ageMode==='all'?'all':'near';
  return replay
 }
 function shoot(s){
@@ -107,7 +123,8 @@ function introductions(s,g,size,offset){
  // Each preference keeps its own queue. Old saves used the full deck only.
  if(!s.introDecks){
    const order=shuffle(prng(s.seed+715),pools[g]),start=offset%order.length;
-   s.introDecks={near:order,all:order.slice(start).concat(order.slice(0,start))}
+   const all=s.sample?shuffle(prng(s.seed+715),pools[g].slice(0,32)).concat(pools[g].slice(32)):order;
+   s.introDecks={near:order,all:all.slice(start).concat(all.slice(0,start))}
  }
  const deck=s.introDecks[s.ageMode];
  // Don't reintroduce a just-declined partner, even after a change of mode.
@@ -137,10 +154,15 @@ function board(s){
    skipOldRolls(rng,4);
    const c={id,seed,cast,name:castNames[cast],face,g,...profileFor(cast),
     rank,style:pref,trait:int(rng,0,ntraits.length-1),favorite:int(rng,0,3),wish:int(rng,0,4),
-    ...dealMemories(rng,seed),inbound:i<s.incoming,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
+    ...dealMemories(rng,seed),inbound:i<n,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
     intro:pick(rng,['お茶を飲むのも忘れて、趣味の話で盛り上がりました。','帰り際、緊張がほどけてやっと笑顔が見えました。','お互いの仕事の話をしているうちに、あっという間に一時間。','言葉の間が心地よく、飾らずに過ごせました。','休日の話から、意外な共通点が見つかりました。','たまに会話が止まっても、丁寧に言葉を選んでくれました。']),
     status:'new',dates:0,exclusive:0,heart:12+fit*2+tier(s)+(s.player.quirk===6?4:0),trust:int(rng,13,21),guard:int(rng,13,26),last:0,
     hGoal:int(rng,42,50),tGoal:int(rng,42,50),tempo:int(rng,1,3),mood:shuffle(rng,[0,1,2]),clues:[],promises:0,seen:[],lost:''};
+   // An early positive reply is a subset of successful meetings. A strong
+   // overall profile attracts interest even if the original snapshot was poor.
+   if(!female(s)&&c.meetRoll<5+tier(s)*6+c.fit*3){
+    c.inbound=true;s.incoming++
+   }
    s.people.push(c)
  }
  s.phase='board'

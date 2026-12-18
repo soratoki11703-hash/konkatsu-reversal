@@ -69,7 +69,7 @@ function profile(){
  ${agePreference()}
  </div>
  ${action(key('find',female(s)?'届いた申し込みを見る '+icon('next'):'お相手を選ぶ '+icon('next')))}
- <p class="caption">第一印象と会話で変動。最低 F 〜 最高 S。</p></div>`
+ <p class="caption">初期総合ランクから、撮影と会話で変動します。</p></div>`
 }
 function brief(c){
  return `<div class="name">${c.name} <small>${c.age}歳</small></div><div class="bio profile-info"><span>${esc(c.job)}</span><span>${c.height}cm</span><span>年収${c.salary}万円</span></div>`
@@ -77,8 +77,8 @@ function brief(c){
 function listBoard(){
  const n=s.selected.length,min=minPicks(s),f=female(s);
  const mode=s.ageMode==='near'?'同年代を優先':'年齢を問わない';
- const help=f?'会いたい人を1〜3人選択。'+(s.incoming<s.people.length?'自分から申し込んでもOK。':''):'気になる人を3人選択。仲人が日程を調整します。';
- return title('第'+s.wave+'期　／　あなたは'+s.player.age+'歳　／　'+mode,f?'お見合いのお誘いが'+s.incoming+'件':'お見合いを申し込む',help)+
+ const help=f?'会いたい人を1〜3人選択。'+(s.incoming<s.people.length?'自分から申し込んでもOK。':''):'気になる人を3人選択。'+(s.incoming?'「お誘い」は選ぶと必ず会えます。':'仲人が日程を調整します。');
+ return title('第'+s.wave+'期　／　あなたは'+s.player.age+'歳　／　'+mode,s.incoming?'お見合いのお誘いが'+s.incoming+'件':'お見合いを申し込む',help)+
  `<div class="directory">${s.people.map(c=>{
    const checked=s.selected.includes(c.id),gap=c.age-s.player.age;
    const age=gap===0?'同い年':Math.abs(gap)+'歳'+(gap>0?'上':'下');
@@ -384,27 +384,31 @@ function castBook(){
   return `<article><h4>${castNames[cast]}　<small>${p.age}歳</small></h4>
    <div class="castdemo">${face({cast},'neutral','before')}${face({cast},'happy','studio')}</div>
    <div class="bio profile-info"><span>${p.job}</span><span>${p.height}cm</span><span>年収${p.salary}万円</span></div>
-   <p>${castData[cast][3]}</p>${aboutMe(p)}</article>`
+   <p>${castData[cast][3]}</p>${ratingPanel(cast)}${aboutMe(p)}</article>`
  };
- return `<details class="castbook"><summary>64人のプロフィールと撮影前後の写真を見る</summary>
- <p>左が日常、右が相談所での一枚です。年齢・身長・職業・年収は、主人公でもお相手でも同じです。初期ランクは日常の一枚の表情や構図、光で決まります。</p>
+ return `<details class="castbook"><summary>${castIds.length}人の写真と総合評価を見る</summary>
+ <p>左が日常、右が相談所での一枚です。収入は年収（万円）を50で割って四捨五入し、4点を足します。上限は30点です。生活力と対話力は一人ひとりの暮らしや人との接し方から設定しています。</p>
  ${RANK.map((_,i)=>{
     const list=tierPools.f[i].concat(tierPools.m[i]);
     return `<details><summary>${rank(i)}　${rankDescriptions[i]}（${list.length}人）</summary>${list.map(entry).join('')}</details>`
  }).reverse().join('')}</details>`
 }
 function showHelp(){
- const sample=(g,seed)=>key('sample/'+g+seed,(g==='f'?'女性・':'男性・')+initGame(seed,g).player.name,'compact '+(g==='f'?'pink':'cyan'));
- const startFunds=g=>{const {player:p,fund}=initGame(7349,g);return p.name+'　年収'+p.salary+'万円・資金'+fund/10000+'万円'};
+ const sample=(g,seed)=>key('sample/'+g+seed,(g==='f'?'女性・':'男性・')+sampleGame(seed,g).player.name,'compact '+(g==='f'?'pink':'cyan'));
+ const startFunds=g=>{const {player:p,fund}=sampleGame(7349,g);return p.name+'　年収'+p.salary+'万円・資金'+fund/10000+'万円'};
  dialog('遊び方',`<div class="help">
  <h3>180日以内に、二人で婚約しよう</h3>${guide('担当プランナーのこはるです。お見合いの日程を調整したり、デート中に「仲人に相談」でお返事のヒントをお伝えしたりします。')}<p>性別を選び、運命ガチャで主人公を決定。演出はスキップできます。相談所で身だしなみを整えて撮影すると、S未満なら通常10％、写真映えの特性があれば20％の確率で1ティア上がります。Fは最低、Sは最高。入会後の会話で何度でも変わります。</p>
- ${!s?`<details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>主人公と出会いを固定した再現用のガチャです。攻略メモと同じ相手に会うには、撮影後の「年齢を問わない」をそのままにしてください。</p>
+ <p>初期ランクは写真20点・収入30点・生活力25点・対話力25点の合計で決まります。総合82点からS。活動中のランクが高いほど、お見合いのお誘いも届きやすくなります。</p>
+ ${!s?`<details class="sample"><summary>新しい8人で始める</summary>
+ <p>選んだ主人公で、撮影からお見合いまで体験できます。そのまま婚約まで遊べます。</p>
+ ${[['m',167,30,24,125],['f',10,41,30,73]].map(([g,...seeds])=>`<div class="new-cast">${seeds.map(seed=>sample(g,seed)).join('')}</div>`).join('')}</details>
+ <details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>主人公と出会いを固定した再現用のガチャです。攻略メモと同じ相手に会うには、撮影後の「年齢を問わない」をそのままにしてください。</p>
 <div class="scenario"><b>Fランクからの逆転</b><p>初期 F → 撮影後 F<br>${startFunds('f')}<br>${startFunds('m')}</p>
 <div class="row">${sample('f',7349)}${sample('m',7349)}</div></div>
 <div class="scenario"><b>最高ティアを守れる？</b><p>初期 S → 撮影後 S　／　すれ違いが続くと転落も</p>
 <div class="row">${sample('f',4)}${sample('m',4)}</div></div></details>`:''}
  ${castBook()}<h3>01　お見合いから婚約まで</h3><p>撮影後と、交際を終えて次のお相手を探すときに、紹介の条件を選べます。「同年代を優先」は年齢差5歳以内の方が中心です。「年齢を問わない」は全世代が対象です。</p>
- <p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込みます。</p>
+ <p>お誘いと紹介から、女性は1〜3人、男性は3人を選びます。写真の虫眼鏡から総合評価の内訳も確認できます。「お誘い」の方を選ぶとお見合いが成立します。</p>
  ${relationshipSteps()}
  <h3>02　しぐさから気持ちを読む</h3>
  <p>デートは1回10日で${TALKS_PER_DATE}問。セリフとしぐさを見て、聞く・提案・好意・待つ・本音の5つから選びます。気持ちが通じる返事は2つ。急いで答えを出さずに待つことや、迷いを素直に話すことも大切です。</p>
@@ -461,7 +465,7 @@ function saveLinks(exportGame){
 function self(){
  let p=s.player;
  dialog('あなたのプロフィール',`<div class="introprofile">${pic(p,'large')}<div>${brief(p)}<div class="row">初期 ${rank(s.birth)} → 現在 ${rank(tier(s))}</div></div></div>
- <p><b>ガチャの写真</b>　${openingNote(s)}</p>
+ ${ratingPanel(p.cast,s.birth)}
  ${aboutMe(p)}
  ${traits(p)}
  <div class="wish">${tier(s)===MAX_TIER?'最高のSティアです。':'次のティアまであと'+pointsToNext(s)+'ポイント。'}<br>初期資金 ${cash(s.fund)}　累計支出 ${cash(s.spent)}</div>
@@ -474,6 +478,7 @@ function closeUp(c){
  dialog(c.name+'さんのプロフィール',`<div class="closeup">
  ${pic(c,'full-art')}<div>${brief(c)}</div>
  <div>${badge(styles[c.style][0],'aqua')} ${badge(c.hobby[0],'rose')}</div><p>「${c.hobby[1]}」</p></div>
+ ${ratingPanel(c.cast,c.rank)}
  ${action(key('close','一覧に戻る','white')+key('pick/'+c.id,canPick?(s.selected.length===3?'3人選択中':'この人を選ぶ'):'選択を外す','',canPick&&s.selected.length===3))}`)
 }
 function memo(c){
@@ -550,8 +555,7 @@ function route(raw){
   case 'sample':if(saved)return confirmBox('同じ条件で挑戦しますか？','進行中のデータは上書きされます。','挑戦する','fixed/'+x);
   case 'fixed':{
     start(x[0],false);
-    const game=initGame(+x.slice(1),x[0]);
-    game.ageMode='all';
+    const game=sampleGame(+x.slice(1),x[0]);
     playDraw(game);return
   }
   case 'new':if(saved){sound('tick');return confirmBox('新しい人生を始めますか？','進行中のデータは新しいプレイで上書きされます。','始める','start/'+x)}

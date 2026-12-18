@@ -3,8 +3,8 @@ const fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,'src',name),'utf8');
 const slice=(a,b)=>{const ui=read('ui.js');const i=ui.indexOf(a),j=ui.indexOf(b,i+1);if(i<0||j<0)throw Error(a);return ui.slice(i,j)};
-const seeds=[7,8,15,6,1,30,170];
-const genders="fmfmmfm";
+const seeds=[7,8,24,10,73,41,167];
+const genders="fmmfffm";
 const engine=read('data.js')+'\n'+read('engine.js');
 const sample=new Function(engine+';return (seed,g)=>{const s=initGame(seed,g);return [castIds[s.player.cast],s.birth]}')();
 const ids=seeds.map((seed,i)=>{
@@ -50,7 +50,7 @@ document.addEventListener('keydown',e=>{
 gallery();
 `;
 const js=[
-engine,read('art.js'),read('anime.js'),read('gacha.js'),slice('const soundButton','function head'),slice('const esc=','const action='),read('sfx.js'),slice('function start(g','function welcome('),gallery].join('\n').replace('function start(g,mode=challenge)','function start(g,mode=false)');
+engine,read('art.js'),read('anime.js'),read('rating.js'),read('gacha.js'),slice('const soundButton','function head'),slice('const esc=','const action='),read('sfx.js'),slice('function start(g','function welcome('),gallery].join('\n').replace('function start(g,mode=challenge)','function start(g,mode=false)');
 new Function(js);
 const skin=read('style.css').replace(/url\(data:image[^)]*\)/g,(url,at,css)=>{
  const selector=css.slice(css.lastIndexOf('\n',at)+1,at);
@@ -58,7 +58,7 @@ const skin=read('style.css').replace(/url\(data:image[^)]*\)/g,(url,at,css)=>{
 });
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8')
 .replace(/<title>[^<]*<\/title>/,'<title>婚活リバーサル！｜運命ガチャ演出集</title>')
-.replace(/<style>[^]*?<\/style>/,()=>'<style>'+skin+'\n'+read('gacha.css')+`
+.replace(/<style>[^]*?<\/style>/,()=>'<style>'+skin+'\n'+read('gacha.css')+'\n'+read('rating.css')+`
 .examples{display:flex;align-items:center;justify-content:space-evenly;gap:7px;max-width:380px;margin:29px auto 20px}
 .examples .rank.lg{width:clamp(30px,10.5vw,44px);height:clamp(37px,12.5vw,48px);font-size:clamp(22px,7.5vw,30px)}
 .pick-level{min-height:48px}.pick-level:hover .rank,.pick-level:focus-visible .rank{box-shadow:0 0 0 3px #fff,0 0 0 5px #e24f78}

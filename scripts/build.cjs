@@ -11,7 +11,7 @@ for(const name of ['scenes','poses']){
  }
 }
 const script='const illustrations='+JSON.stringify(illustrations)+';\n'+[
- 'data.js','engine.js','art.js','anime.js','sfx.js','gacha.js','score.js','illustration.js','cinema.js','ui.js'
+ 'data.js','engine.js','art.js','anime.js','sfx.js','rating.js','gacha.js','score.js','illustration.js','cinema.js','ui.js'
 ].map(input).join('\n\n');
 new Function(script);
 const html=`<!doctype html>
@@ -23,6 +23,7 @@ const html=`<!doctype html>
 <style>
 ${input('style.css')}
 ${input('gacha.css')}
+${input('rating.css')}
 ${input('cinema.css')}
 </style>
 </head>
@@ -51,3 +52,4 @@ fs.writeFileSync(path.join(__dirname,'..','index.html'),html);
 // Share the same profiles across the game, sample draws and portrait directory.
 require('./preview.cjs');
 require('./profiles.cjs');
+require('./couples.cjs');

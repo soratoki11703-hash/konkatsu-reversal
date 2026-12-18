@@ -10,9 +10,10 @@ const run = new Function('assert', 's', '"use strict";\n' + source + '\n(' + tes
 run(assert);
 
 function tests() {
-  function enroll(seed, g, ageMode = 'near') {
-    const s = initGame(seed, g);
-    s.ageMode = ageMode;
+  function enroll(seed, g, mode = 'near') {
+    const s = mode === 'sample' ? sampleGame(seed, g) : initGame(seed, g);
+    if (mode === 'all') s.ageMode = 'all';
+    assert.equal(s.ageMode, mode === 'sample' ? 'all' : mode);
     assert.equal(s.phase, 'drawn');
     shoot(s);
     assert.equal(s.phase, 'profile');
@@ -21,11 +22,13 @@ function tests() {
   }
 
   // Version 1 saves store the portrait's array index, not its art ID.
-  const ids = g => Array.from({length: 32}, (_, i) => g + String(i + 1).padStart(2, '0'));
-  const men = ids('M');
-  assert.deepEqual(castIds, [...men.slice(0, 2), ...ids('F'), ...men.slice(2)]);
-  assert.equal(new Set(castNames).size, 64);
+  const ids = g => Array.from({length: 36}, (_, i) => g + String(i + 1).padStart(2, '0'));
+  const men = ids('M'), women = ids('F');
+  assert.deepEqual(castIds, [...men.slice(0, 2), ...women.slice(0, 32), ...men.slice(2, 32),
+    ...men.slice(32), ...women.slice(32)]);
+  assert.equal(new Set(castNames).size, 72);
   assert.deepEqual(Object.keys(castProfiles).sort(), [...castIds].sort());
+  assert.deepEqual(Object.keys(interviews).sort(), [...castIds].sort());
   function checkProfile(person) {
     const id = castIds[person.cast];
     assert.equal(person.name, castNames[person.cast]);
@@ -33,11 +36,57 @@ function tests() {
   }
   for (const [id, row] of Object.entries(castProfiles)) {
     const [age, height, job, salary, hobby, intro] = row;
-    assert.ok(Number.isInteger(age) && age >= 20 && height > 0 && salary > 0, id);
+    assert.ok(Number.isInteger(age) && age >= 20 && height > 0, id);
+    assert.ok(Number.isInteger(salary) && salary >= (id[0] === 'M' ? 450 : 350), id);
     assert.ok(job && hobby && intro, id);
   }
-  for (const [id, name, rank, caption] of castData) {
-    assert.ok(name && RANK.includes(rank) && caption.trim(), id);
+  // Check every component independently, including both sides of each threshold.
+  const floors = [0, 50, 56, 62, 68, 74, 82];
+  assert.deepEqual(rankFloors, floors);
+  assert.deepEqual(ratingLimits, [20, 30, 25, 25]);
+  for (const [cast, [id, name, photo, caption]] of castData.entries()) {
+    const [life, talk, note] = interviews[id];
+    assert.ok(name && caption.trim() && note.trim(), id);
+    const income = Math.min(30, 4 + Math.round(castProfiles[id][3] / 50));
+    const parts = [photo, income, life, talk];
+    assert.ok(parts.every((v, i) => Number.isInteger(v) && v >= 0 && v <= ratingLimits[i]), id);
+    const total = photo + income + life + talk;
+    const rank = floors.findLastIndex(min => min <= total);
+    assert.deepEqual(assessments[cast], {parts, total, rank, note}, id);
+    assert.equal(castRanks[cast], rank, id);
+  }
+  for (let rank = 1; rank < floors.length; rank++) {
+    for (const delta of [-1, 0]) {
+      const total = floors[rank] + delta;
+      const photo = Math.min(20, total - 40);
+      const score = evaluateProfile(photo, 800, 20, total - 40 - photo);
+      assert.equal(score.total, total);
+      assert.equal(score.rank, rank + delta, String(total));
+    }
+  }
+  assert.equal(evaluateProfile(20, 1500, 25, 25).total, 100);
+  const engineer = assessments[castIds.indexOf('M33')];
+  assert.deepEqual(engineer.parts, [8, 30, 22, 22]);
+  assert.deepEqual([engineer.total, RANK[engineer.rank]], [82, 'S']);
+  // The same introductions should respond to the player's current rank.
+  // Invitations are guaranteed meetings. Mutual consent is still required to date.
+  let previous = -1;
+  for (let level = 0; level <= MAX_TIER; level++) {
+    let invitations = 0;
+    for (let seed = 0; seed < 300; seed++) {
+      const s = enroll(seed, 'm');
+      s.score = level * TIER_STEP;
+      board(s);
+      const invited = s.people.filter(c => c.inbound);
+      assert.equal(invited.length, s.incoming);
+      invitations += invited.length;
+      const picks = [...invited, ...s.people.filter(c => !c.inbound)].slice(0,3);
+      s.selected = picks.map(c => c.id);
+      meetings(s);
+      assert.ok(picks.every(c => !c.inbound || c.status === 'met'));
+    }
+    assert.ok(invitations > previous);
+    previous = invitations;
   }
 
   // Fixed seeds keep this distribution check reproducible. S cannot be promoted.
@@ -48,11 +97,11 @@ function tests() {
   for (let seed = 0; seed < draws; seed++) {
     const g = seed % 2 ? 'm' : 'f';
     const s = enroll(seed, g);
-    const [id, name, rank] = castData[s.player.cast];
+    const [id, name] = castData[s.player.cast];
     assert.equal(id[0].toLowerCase(), g);
     assert.equal(s.player.name, name);
     checkProfile(s.player);
-    assert.equal(RANK[s.birth], rank, id);
+    assert.equal(s.birth, castRanks[s.player.cast], id);
     assert.equal(s.birth, pick(prng(seed), originalSlots), '抽選順が変化 seed ' + seed);
     seenCards.add(id);
     counts[s.birth]++;
@@ -64,16 +113,34 @@ function tests() {
   }
   weights.forEach((weight, i) => assert.ok(Math.abs(counts[i] / draws - weight / 17) < .01, RANK[i]));
   [0.1, 0.2].forEach((rate, i) => assert.ok(Math.abs(promoted[i] / eligible[i] - rate) < .02, '撮影 ' + rate));
-  assert.equal(seenCards.size, 64);
+  assert.equal(seenCards.size, 72);
   const partners = new Set();
   for (const g of ['m','f']) {
-    const s = enroll(7349, g, 'all');
-    assert.deepEqual([s.player.salary, s.fund], g === 'm' ? [620, 310000] : [420, 210000]);
+    const s = enroll(7349, g, 'sample');
+    assert.deepEqual([castIds[s.player.cast], s.player.salary, s.fund],
+      g === 'm' ? ['M20', 460, 230000] : ['F10', 420, 210000]);
+    assert.deepEqual(replayGame(s, false), sampleGame(7349, g));
+    assert.deepEqual(replayGame(s, true), sampleGame(7349, g === 'm' ? 'f' : 'm'));
     for(let i=0; i<6; i++) {
       board(s);
       for(const c of s.people) {
         checkProfile(c);
         partners.add(castIds[c.cast]);
+      }
+      if (i === 0) {
+        // Both queues used to have only 32 people. Retain the exact order
+        // and existing board, adding the four new portraits once at the end.
+        const legacy = JSON.parse(JSON.stringify(s));
+        const extras = pools[g === 'm' ? 'f' : 'm'].slice(32);
+        for (const [mode, deck] of Object.entries(legacy.introDecks)) {
+          legacy.introDecks[mode] = deck.filter(cast => !extras.includes(cast));
+          assert.equal(legacy.introDecks[mode].length, 32);
+        }
+        const expected = JSON.parse(JSON.stringify(legacy));
+        for (const deck of Object.values(expected.introDecks)) deck.push(...extras);
+        legacy.people[0].rank = (legacy.people[0].rank + 1) % RANK.length;
+        assert.deepEqual(syncProfiles(legacy), expected);
+        assert.deepEqual(syncProfiles(legacy), expected);
       }
     }
     // Upgrading a saved roster must not reroll identity, progress or balances.
@@ -86,20 +153,21 @@ function tests() {
     assert.deepEqual(syncProfiles(old), s);
     checkProfile(replayGame(old, false).player);
   }
-  assert.equal(partners.size, 64);
+  assert.equal(partners.size, 72);
   const anonymous = {player:{age:31, salary:370}, people:[{name:'旧版',height:170}]};
   const untouched = JSON.parse(JSON.stringify(anonymous));
   assert.deepEqual(syncProfiles(anonymous), untouched);
   for (const g of ['f', 'm']) {
-    const cards = castData.filter(([id]) => id[0].toLowerCase() === g);
-    assert.deepEqual(RANK.map(r => cards.filter(row => row[2] === r).length), [4, 4, 5, 6, 5, 4, 4]);
+    const cards = pools[g];
+    assert.deepEqual(RANK.map((_, r) => cards.filter(i => castRanks[i] === r).length),
+      g === 'm' ? [3, 3, 3, 7, 7, 8, 5] : [3, 3, 7, 8, 8, 3, 4]);
     const lowest = new Set();
     for (let seed = 0; seed < 500; seed++) {
       const s = initGame(seed, g, true);
       assert.equal(s.birth, 0);
       lowest.add(castIds[s.player.cast]);
     }
-    assert.deepEqual(lowest, new Set(cards.filter(row => row[2] === 'F').map(row => row[0])));
+    assert.deepEqual(lowest, new Set(cards.filter(i => castRanks[i] === 0).map(i => castIds[i])));
 
     // Before card ranks, seed 1088 assigned F to either of the two S title cards.
     const [cast, name] = g === 'f' ? [22, 'セナ'] : [52, '隼人'];
@@ -119,7 +187,7 @@ function tests() {
   }
 
   // A second click must not shoot again. Preserve a peak lost within one date.
-  const history = enroll(7349, 'f');
+  const history = enroll(7349, 'f', 'sample');
   shoot(history);
   adjust(history, 8, '会話 3手目');
   adjust(history, -5, '会話 4手目');
@@ -129,7 +197,7 @@ function tests() {
   // The reward is set at the start of a date. An early promotion must not
   // make later answers worth less than the same answers in reverse order.
   function firstDate(start, turns = 3, gender = 'f') {
-    const s = enroll(7349, gender);
+    const s = enroll(7349, gender, 'sample');
     adjust(s, start * TIER_STEP, 'start');
     board(s);
     s.selected = [0, 1, 2];
@@ -385,7 +453,7 @@ function tests() {
   }
 
   for (const g of ['f', 'm']) {
-    const start = enroll(7349, g, 'all');
+    const start = enroll(7349, g, 'sample');
     assert.equal(start.birth, 0);
     assert.equal(start.photo, 0);
     const win = play(start, true);
@@ -395,19 +463,20 @@ function tests() {
     assert.deepEqual(win.moves, g === 'f'
       ? ['223', '434', '221', '122', '141', '254', '235']
       : ['354', '532', '525', '122', '435', '335', '141']);
-    const auto = play(enroll(7349, g, 'all'), true, true);
+    const auto = play(enroll(7349, g, 'sample'), true, true);
     assert.deepEqual(auto.days, [18, 28, 38, 58, 78]);
     assert.deepEqual(auto.ranks, ['D', 'B', 'A', 'S', 'S']);
     assert.deepEqual(auto.moves, g === 'f'
       ? ['223', '434', '221', '353', '235']
       : ['354', '532', '525', '141', '141']);
-    const loss = play(enroll(7349, g, 'all'), false);
+    const loss = play(enroll(7349, g, 'sample'), false);
     assert.deepEqual(loss.moves.slice(0, 3), g === 'f' ? ['434', '241', '353'] : ['231', '343', '351']);
     assert.deepEqual(loss.ranks.slice(0, 3), ['F', 'F', 'F']);
     assert.deepEqual(loss.guards.slice(0, 3), g === 'f' ? [38, 70, 100] : [39, 66, 96]);
     assert.deepEqual(loss.partners.slice(0, 3), Array(3).fill(g === 'f' ? '博' : '緑'));
     assert.notEqual(loss.partners[3], loss.partners[2]);
-    const top = enroll(4, g, 'all');
+    const top = enroll(4, g, 'sample');
+    assert.equal(castIds[top.player.cast], g === 'm' ? 'M18' : 'F21');
     assert.equal(top.birth, 6);
     const fall = play(top, false);
     const untilF = fall.ranks.indexOf('F') + 1;
@@ -431,11 +500,11 @@ function tests() {
         assert.equal(new Set(faces).size, faces.length);
         for (const p of s.people) {
           assert.equal(p.name, castNames[p.cast]);
-          assert.equal(RANK[p.rank], castData[p.cast][2], p.name);
+          assert.equal(p.rank, castRanks[p.cast], p.name);
           assert.ok(face(p).includes('studio-' + castIds[p.cast]));
         }
       }
-      assert.equal(new Set(seen.slice(0, 32)).size, 32, '全員の紹介前に同じ人物が再登場');
+      assert.equal(new Set(seen.slice(0, 36)).size, 36, '全員の紹介前に同じ人物が再登場');
     }
 
     let low = 0, high = 0;
@@ -453,5 +522,5 @@ function tests() {
     assert.equal(low, 500);
     assert.equal(high, 500);
   }
-  console.log('OK — 64人の初期ランク、旧セーブの再挑戦、下克上1,000件、ガチャと撮影50,000件、固定ルート、最短3回で真剣交際、F→Sはおまかせ15問・手動21問で各1,000件、S→Fは1,000件、紹介600一覧');
+  console.log('OK — 72人の総合評価とランク境界、旧セーブの再挑戦と紹介順、下克上1,000件、ガチャと撮影50,000件、固定ルート、最短3回で真剣交際、F→Sはおまかせ15問・手動21問で各1,000件、S→Fは1,000件、紹介600一覧');
 }

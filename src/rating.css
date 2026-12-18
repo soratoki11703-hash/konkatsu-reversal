@@ -1,0 +1,16 @@
+.rating-card{margin:10px auto;padding:10px 12px;background:#f6eff9;border-radius:13px;color:#392453;font-size:13px;line-height:1.5;text-align:left}
+.rating-total{display:flex;align-items:center;justify-content:center;gap:9px;font-size:13px;font-weight:800}
+.rating-total b{background:#4c305f;border-radius:7px;color:white;padding:2px 9px;font-size:13px;letter-spacing:.04em}
+.rating-parts{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:6px;text-align:center;font-weight:800;font-size:11px;color:#715b7c}
+.rating-parts strong{display:block;color:#3a244e;font-weight:900;font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
+.rating-parts strong small{font-size:11px;color:#796883}
+.rating-parts i{display:block;height:5px;background:linear-gradient(to right,#9366bc var(--fill),#e2d5e9 var(--fill));border-radius:8px;margin-top:2px}
+.rating-note{margin:8px 0 0;color:#533e5e;font-size:13px;font-weight:600;line-height:1.5;text-wrap:pretty}
+.fortune .rating-card{margin:6px 0 12px;padding:8px 11px}
+.fortune .rating-note{font-size:12px}
+@media(max-width:370px){.rating-card{padding-inline:8px}.rating-parts{gap:6px}}
+@media(max-height:740px){
+ .fortune .rating-card{margin:5px 0 9px;padding-block:6px}
+ .fortune .rating-parts{margin-top:3px}
+ .fortune .rating-note{margin-top:5px}
+}

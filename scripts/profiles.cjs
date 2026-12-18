@@ -3,9 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const read = name => fs.readFileSync(path.join(__dirname, '..', 'src', name), 'utf8');
-const {castData, castProfiles} = new Function(read('data.js') + '\nreturn {castData, castProfiles}')();
-const byID = new Map(castData.map(([id, name, rank]) => [id, {name, rank}]));
-const ids = ['F', 'M'].flatMap(g => Array.from({length:32}, (_, i) => g + String(i+1).padStart(2,'0')));
+const {castData, castProfiles, assessments, ratingPanel} =
+  new Function(read('data.js') + '\n' + read('rating.js') + '\nreturn {castData, castProfiles, assessments, ratingPanel}')();
+const byID = new Map(castData.map(([id, name], cast) => [id, {name, cast}]));
+const ids = [...byID.keys()].sort();
 assert.equal(castData.length, ids.length);
 assert.deepEqual([...byID.keys()].sort(), ids);
 assert.deepEqual(Object.keys(castProfiles).sort(), ids);
@@ -19,20 +20,20 @@ for (const [, kind, id, src] of read('style.css').matchAll(/\.(daily|studio)-([F
   assert.equal(file.readUInt32LE(4) + 8, file.length, key);
   pictures.set(key, src);
 }
-assert.equal(pictures.size, 128);
-assert.equal(new Set(pictures.values()).size, 128);
+assert.equal(pictures.size, ids.length*2);
+assert.equal(new Set(pictures.values()).size, pictures.size);
 const esc = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function card(id) {
-  const {name, rank} = byID.get(id);
+  const {name, cast} = byID.get(id);
   const [age, height, job, salary, hobby, quote] = castProfiles[id];
   for (const text of [name, job, hobby, quote]) assert.ok(typeof text === 'string' && text.trim(), id);
   for (const n of [age, height, salary]) assert.ok(Number.isInteger(n) && n > 0, id);
-  const pair = [['daily','日常の一枚・'+rank+'ランク'], ['studio','相談所の写真']].map(([kind, label]) => {
+  const pair = [['daily','日常の一枚'], ['studio','相談所の写真']].map(([kind, label]) => {
     const image = pictures.get(kind + id);
     assert.ok(image, 'No ' + kind + ' image for ' + id);
     return `<span><img class="${kind}" loading="lazy" decoding="async" width="434" height="434" src="${image}" alt="${esc(name)}の${label}"><small>${label}</small></span>`;
   }).join('');
-  return `<article data-id="${id}" data-age="${age}" data-height="${height}" data-salary="${salary}">
+  return `<article data-id="${id}" data-age="${age}" data-height="${height}" data-salary="${salary}" data-score="${assessments[cast].total}">
 <header><h2>${esc(name)}</h2><strong>${esc(job)}</strong><code>${id}</code></header>
 <button class="photos" aria-label="${esc(name)}の写真とプロフィールを拡大" aria-haspopup="dialog">${pair}</button>
 <dl>
@@ -40,6 +41,7 @@ function card(id) {
  <div><dt>身長</dt><dd>${height}<small>cm</small></dd></div>
  <div><dt>年収</dt><dd>${salary}<small>万円</small></dd></div>
 </dl>
+${ratingPanel(cast)}
 <p><b>趣味　${esc(hobby)}</b>${esc(quote)}</p>
 </article>`;
 }
@@ -47,8 +49,9 @@ function card(id) {
 const html = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff6ed">
-<title>婚活リバーサル！｜64人のプロフィール</title>
+<title>婚活リバーサル！｜${ids.length}人のプロフィール</title>
 <style>
+${read('rating.css')}
 :root{--ink:#302344;--pink:#ff91ac;--muted:#6e6178;--paper:#fffcf7;--border:2px solid var(--ink)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -91,6 +94,9 @@ dd{font-size:22px;font-variant-numeric:tabular-nums;font-weight:800}
 dd small{font-size:13px;margin-left:2px}
 article p{margin:0 14px 14px;padding-top:9px;color:#4a4057;font-size:14px;border-top:1px dashed #dac7d3}
 article b{display:block;color:#654589;font-size:12px;margin:0 auto 2px}
+article .rating-total b{margin:0}
+article .rating-card{margin:12px}
+article .rating-note{font-size:12px}
 #empty,footer{color:var(--muted);font-size:13px;text-align:center;padding:20px 3px}
 #clear{display:block;padding:8px 16px;margin:14px auto;color:var(--ink)}
 body:has(dialog[open]){overflow:hidden}
@@ -119,19 +125,19 @@ dialog .photos{cursor:zoom-out}
 <body><main>
 <header class="intro">
 <div class="brand"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21C8 17 1 13 1 7A6 6 0 0 1 12 4A6 6 0 0 1 23 7C23 13 16 17 12 21Z" fill="#ff7394" stroke="#53253f" stroke-width="1.5"/></svg>婚活リバーサル！</div>
-<h1>64人のプロフィール</h1>
-<p>初期ランクは日常の一枚の印象です。<br>「Sランク」などで検索でき、写真を押すと拡大します。</p>
+<h1>${ids.length}人のプロフィール</h1>
+<p>写真・収入・生活力・対話力で総合評価します。<br>「新登場」「Sランク」などで検索できます。</p>
 </header>
 <div class="tools">
  <fieldset aria-label="性別"><button value="" aria-pressed="true">全員</button><button value="F" aria-pressed="false">女性</button><button value="M" aria-pressed="false">男性</button></fieldset>
  <input type="search" id="search" aria-label="名前・職業・趣味・初期ランク・IDで検索" placeholder="名前・職業・趣味など" autocomplete="off">
  <select id="sort" aria-label="並べ替え">
-  <option value="id">ID順</option>
+  <option value="id">ID順</option><option value="-score">総合点の高い順</option>
   <option value="age">年齢の低い順</option><option value="-age">年齢の高い順</option>
   <option value="height">身長の低い順</option><option value="-height">身長の高い順</option>
   <option value="salary">年収の低い順</option><option value="-salary">年収の高い順</option>
  </select>
- <output aria-live="polite">64 / 64人</output>
+ <output aria-live="polite">${ids.length} / ${ids.length}人</output>
 </div>
 <div id="grid">${ids.map(card).join('\n')}</div>
 <div id="empty" hidden>条件に合う人物が見つかりませんでした。<button id="clear">絞り込みを解除</button></div>
@@ -145,7 +151,7 @@ const grid = el('#grid'), search = el('#search'), sort = el('#sort');
 const dialog = el('dialog'), detail = el('#detail');
 const cards = Array.from(grid.children);
 const normal = value => value.normalize('NFKC').toLowerCase().replace(/\\s+/g,'');
-const text = new Map(cards.map(item => [item, normal(item.textContent)]));
+const text = new Map(cards.map(item => [item, normal(item.textContent)+(+item.dataset.id.slice(1)>32?'新登場':'')]));
 let gender = '';
 function refresh() {
   const query = normal(search.value);
@@ -168,9 +174,13 @@ function refresh() {
 }
 el('fieldset').onclick = e => { if (e.target.tagName === 'BUTTON') {gender=e.target.value;refresh()} };
 search.oninput = sort.onchange = refresh;
-const initialRank = new URLSearchParams(location.search).get('rank');
+const params = new URLSearchParams(location.search);
+const initialRank = params.get('rank');
 if (initialRank && /^[SABCDEF]$/i.test(initialRank)) {
   search.value = initialRank.toUpperCase() + 'ランク';
+  refresh();
+} else if(params.has('new')) {
+  search.value = '新登場';
   refresh();
 }
 el('#clear').onclick = () => { gender = search.value = ''; sort.value = 'id'; refresh(); search.focus() };
@@ -189,7 +199,7 @@ dialog.onclose = () => detail.replaceChildren();
 </script></body></html>
 `;
 new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
-assert.equal((html.match(/<article /g)||[]).length, 64);
-assert.equal((html.match(/<img /g)||[]).length, 128);
+assert.equal((html.match(/<article /g)||[]).length, ids.length);
+assert.equal((html.match(/<img /g)||[]).length, pictures.size);
 fs.writeFileSync(path.join(__dirname, '..', 'profiles.html'), html);
-console.log('OK — 64 profiles matched to 128 unique portrait images');
+console.log('OK —',ids.length,'profiles matched to',pictures.size,'unique portrait images');
