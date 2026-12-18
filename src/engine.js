@@ -135,10 +135,27 @@ function introductions(s,g,size,offset){
  s.introDecks[s.ageMode]=deck.filter(i=>!picks.includes(i)).concat(picks);
  return picks
 }
+// Profile appeal drives introductions. Only changes in the activity meter
+// since enrolment carry over in full, including the studio promotion.
+function applicationLevel(s){
+ const a=assessments[s.player.cast];
+ if(!a)return tier(s);
+ return cap(Math.round((a.profile-29)/5+.3*s.birth+(tier(s)-s.birth)),0,MAX_TIER)
+}
+function preparedRating(s){
+ const cast=s.player.cast,a=assessments[cast];
+ return a&&a.clean<16?assessCast(cast,Math.min(16,a.clean+5)):a
+}
+function meetingChance(s,c,prepared=s.prepared){
+ const a=prepared?preparedRating(s):assessments[s.player.cast];
+ if(!a)return 62+c.fit*8+tier(s)*2;
+ return cap(Math.round(64+(a.meeting-34)*1.5+c.fit*8+(tier(s)-s.birth)*2),20,96)
+}
 function board(s){
  delete s.autoStory;s.autoDates=false;
  if(s.ageMode!=='all')s.ageMode='near';
- let rng=prng(s.seed+7919*(++s.wave)),g=female(s)?'m':'f',n=female(s)?cap(1+tier(s)+int(rng,0,2),1,8):0;
+ const appeal=applicationLevel(s);
+ let rng=prng(s.seed+7919*(++s.wave)),g=female(s)?'m':'f',n=female(s)?cap(1+appeal+int(rng,0,2),1,8):0;
  // A wave reserves ten IDs, but only the profiles actually shown consume the deck.
  const offset=s.introduced??(s.wave-1)*10;
  const deck=introductions(s,g,Math.max(6,n+2),offset),qty=deck.length;
@@ -158,9 +175,7 @@ function board(s){
     intro:pick(rng,['お茶を飲むのも忘れて、趣味の話で盛り上がりました。','帰り際、緊張がほどけてやっと笑顔が見えました。','お互いの仕事の話をしているうちに、あっという間に一時間。','言葉の間が心地よく、飾らずに過ごせました。','休日の話から、意外な共通点が見つかりました。','たまに会話が止まっても、丁寧に言葉を選んでくれました。']),
     status:'new',dates:0,exclusive:0,heart:12+fit*2+tier(s)+(s.player.quirk===6?4:0),trust:int(rng,13,21),guard:int(rng,13,26),last:0,
     hGoal:int(rng,42,50),tGoal:int(rng,42,50),tempo:int(rng,1,3),mood:shuffle(rng,[0,1,2]),clues:[],promises:0,seen:[],lost:''};
-   // An early positive reply is a subset of successful meetings. A strong
-   // overall profile attracts interest even if the original snapshot was poor.
-   if(!female(s)&&c.meetRoll<5+tier(s)*6+c.fit*3){
+   if(!female(s)&&c.meetRoll<5+appeal*6+c.fit*3){
     c.inbound=true;s.incoming++
    }
    s.people.push(c)
@@ -174,14 +189,22 @@ function meetings(s){
  s.meet=s.selected.slice();s.want=[];
  s.meet.forEach(id=>{
    let c=byId(s,id);
-   let ok=c.inbound||c.meetRoll<56+5*tier(s)+c.fit*6-c.rank*2;
+   let ok=c.inbound||c.meetRoll<56+5*applicationLevel(s)+c.fit*6-c.rank*2;
    c.status=ok?'met':'pass';
-   c.wants=(c.yesRoll<62+c.fit*8+tier(s)*2);
+   c.wants=c.yesRoll<meetingChance(s,c);
+   // Attribute feedback only when preparation really changed this roll.
+   if(ok&&c.yesRoll>=meetingChance(s,c,false)&&c.yesRoll<meetingChance(s,c,true)){
+    c.prepFeedback=s.prepared?'helped':'missed'
+   }
  });
- // The counselor secures one introduction when applications alone fail.
- if(!s.meet.some(id=>byId(s,id).status==='met'&&byId(s,id).wants)){
+ // Keep the pacing safeguard for a full round, not an automatic yes to
+ // any single pick. Preparing must never take away the original fallback.
+ if(s.meet.length===3&&!s.meet.some(id=>{
+   const c=byId(s,id);
+   return c.status==='met'&&c.yesRoll<meetingChance(s,c,false)
+ })){
    let c=byId(s,s.meet.slice().sort((a,b)=>byId(s,b).fit-byId(s,a).fit)[0]);
-   c.status='met';c.wants=true;
+   c.status='met';c.wants=true;delete c.prepFeedback;
  }
  for(let id of s.meet){let c=byId(s,id);if(c.status==='met'){s.stats.met++;if(!female(s))pay(s,1800)}}
  s.phase='meet'

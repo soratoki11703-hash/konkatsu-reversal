@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,'src',name),'utf8');
 const slice=(a,b)=>{const ui=read('ui.js');const i=ui.indexOf(a),j=ui.indexOf(b,i+1);if(i<0||j<0)throw Error(a);return ui.slice(i,j)};
-const seeds=[7,8,24,10,73,41,167];
+const seeds=[7,8,32,10,73,41,109];
 const genders="fmmfffm";
 const engine=read('data.js')+'\n'+read('engine.js');
 const sample=new Function(engine+';return (seed,g)=>{const s=initGame(seed,g);return [castIds[s.player.cast],s.birth]}')();

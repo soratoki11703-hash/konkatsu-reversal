@@ -40,34 +40,89 @@ function tests() {
     assert.ok(Number.isInteger(salary) && salary >= (id[0] === 'M' ? 450 : 350), id);
     assert.ok(job && hobby && intro, id);
   }
-  // Check every component independently, including both sides of each threshold.
-  const floors = [0, 50, 56, 62, 68, 74, 82];
+  const floors = [0, 56, 61, 69, 74, 79, 84];
   assert.deepEqual(rankFloors, floors);
-  assert.deepEqual(ratingLimits, [20, 30, 25, 25]);
+  assert.deepEqual(ratingLimits, {M:[12,6,17,15,22,18,10], F:[15,3,12,20,16,22,12]});
+  assert.deepEqual(Object.keys(grooming).sort(), [...castIds].sort());
   for (const [cast, [id, name, photo, caption]] of castData.entries()) {
-    const [life, talk, note] = interviews[id];
-    assert.ok(name && caption.trim() && note.trim(), id);
-    const income = Math.min(30, 4 + Math.round(castProfiles[id][3] / 50));
-    const parts = [photo, income, life, talk];
-    assert.ok(parts.every((v, i) => Number.isInteger(v) && v >= 0 && v <= ratingLimits[i]), id);
-    const total = photo + income + life + talk;
-    const rank = floors.findLastIndex(min => min <= total);
-    assert.deepEqual(assessments[cast], {parts, total, rank, note}, id);
-    assert.equal(castRanks[cast], rank, id);
+    const [life, talk, note] = interviews[id], [clean, groomingNote] = grooming[id];
+    assert.ok(name && caption.trim() && note.trim() && groomingNote.trim(), id);
+    const a = assessments[cast], max = ratingLimits[id[0]];
+    assert.equal(a.gender, id[0]);
+    assert.deepEqual([a.clean, a.groomingNote, a.note], [clean, groomingNote, note]);
+    assert.equal(a.parts.length, 7);
+    assert.ok(a.parts.every((v,i) => Number.isInteger(v) && v >= 0 && v <= max[i]), id);
+    assert.deepEqual(a.parts.slice(3), [photo/20,clean/16,talk/25,life/25].map((v,i)=>Math.round(v*max[i+3])));
+    const [age,height,income,picture,prep,conversation,household] = a.parts;
+    assert.equal(a.profile, age + height + income + picture);
+    assert.equal(a.meeting, prep + conversation + household);
+    assert.equal(a.total, a.profile + a.meeting);
+    assert.equal(a.rank, floors.findLastIndex(min=>min<=a.total), id);
+    assert.equal(castRanks[cast], a.rank, id);
+    assert.equal(a.groupSize, 36);
+    assert.equal(a.position, 1+pools[id[0].toLowerCase()].filter(i=>assessments[i].total>a.total).length);
+    const after = preparedRating({player:{cast}});
+    assert.equal(after.profile, a.profile);
+    assert.equal(after.meeting-a.meeting, after.parts[4]-prep);
+    assert.equal(after.meeting>a.meeting, clean<16);
   }
-  for (let rank = 1; rank < floors.length; rank++) {
-    for (const delta of [-1, 0]) {
-      const total = floors[rank] + delta;
-      const photo = Math.min(20, total - 40);
-      const score = evaluateProfile(photo, 800, 20, total - 40 - photo);
-      assert.equal(score.total, total);
-      assert.equal(score.rank, rank + delta, String(total));
+  floors.forEach((floor,i)=>{
+    if(i)assert.equal(rankForScore(floor-1),i-1);
+    assert.equal(rankForScore(floor),i);
+  });
+  for(const gender of ['M','F']){
+    const evaluate = change => evaluateProfile({gender,age:30,height:gender==='M'?172:161,salary:1500,
+      photo:20,life:25,talk:25,clean:16,...change});
+    assert.equal(evaluate({}).total,100);
+    assert.ok(evaluate({age:45}).profile<50);
+    assert.ok(evaluate({height:gender==='M'?166:152}).profile<50);
+    assert.ok(evaluate({salary:600}).profile<50);
+    assert.ok(evaluate({talk:10}).meeting<50);
+    assert.equal(evaluate({clean:0}).profile,50);
+    assert.equal(evaluate({clean:0}).meeting,50-ratingLimits[gender][4]);
+    if(gender==='M'){
+      assert.equal(evaluate({height:188}).total,100);
+      assert.equal(evaluate({salary:1200}).total,100);
+      assert.ok(evaluate({clean:0}).rank<5);
     }
   }
-  assert.equal(evaluateProfile(20, 1500, 25, 25).total, 100);
   const engineer = assessments[castIds.indexOf('M33')];
-  assert.deepEqual(engineer.parts, [8, 30, 22, 22]);
-  assert.deepEqual([engineer.total, RANK[engineer.rank]], [82, 'S']);
+  assert.deepEqual(engineer.parts, [10,4,17,6,22,16,9]);
+  assert.deepEqual([engineer.total, RANK[engineer.rank],engineer.position], [84,'S',7]);
+  const busy = assessments[castIds.indexOf('M24')];
+  assert.deepEqual([busy.profile,busy.meeting,busy.total,RANK[busy.rank]],[46,20,66,'D']);
+  for (const [g,seeds] of [['m',[109,36,10,30]],['f',[10,36,30,175]]]) {
+    assert.deepEqual(seeds.map(seed=>castIds[sampleGame(seed,g).player.cast]),
+      [33,34,35,36].map(i=>g.toUpperCase()+i));
+  }
+  // Replay the same encounter. Grooming can change the other person's
+  // decision but never their identity, the invitations, or earlier activity.
+  const before = enroll(136,'m'), after = {...structuredClone(before),prepared:true};
+  assert.equal(castIds[before.player.cast],'M24');
+  assert.ok(applicationLevel(before)>applicationLevel(enroll(109,'m')));
+  for (const s of [before,after]) board(s);
+  assert.deepEqual(before.people,after.people);
+  assert.equal(before.incoming,3);
+  for (const s of [before,after]){
+    s.selected = [0,1,2];
+    meetings(s);
+    s.want=s.selected.slice();
+    sendReplies(s);
+  }
+  assert.equal(before.people[0].name,'瑠璃');
+  assert.deepEqual([before.people[0].status,before.people[0].prepFeedback],['no','missed']);
+  assert.deepEqual([after.people[0].status,after.people[0].prepFeedback],['dating','helped']);
+  assert.equal(before.score,after.score);
+  assert.deepEqual(syncProfiles(structuredClone(after)),after);
+  assert.equal(replayGame(after,false).prepared,undefined);
+  // A single invitation guarantees a meeting, not a second date.
+  const one = enroll(7349,'f','sample');
+  board(one);
+  one.selected = [0];
+  one.people[0].yesRoll = 99;
+  meetings(one);
+  assert.equal(one.people[0].status,'met');
+  assert.equal(one.people[0].wants,false);
   // The same introductions should respond to the player's current rank.
   // Invitations are guaranteed meetings. Mutual consent is still required to date.
   let previous = -1;
@@ -160,7 +215,7 @@ function tests() {
   for (const g of ['f', 'm']) {
     const cards = pools[g];
     assert.deepEqual(RANK.map((_, r) => cards.filter(i => castRanks[i] === r).length),
-      g === 'm' ? [3, 3, 3, 7, 7, 8, 5] : [3, 3, 7, 8, 8, 3, 4]);
+      g === 'm' ? [3, 2, 6, 3, 8, 7, 7] : [3, 2, 2, 9, 10, 4, 6]);
     const lowest = new Set();
     for (let seed = 0; seed < 500; seed++) {
       const s = initGame(seed, g, true);

@@ -24,6 +24,7 @@ function home(){
  ${saved?key('resume','続きから　'+esc(saved.player.name)+'・'+saved.day+'日目 '+icon('next'),'resume'):''}
  ${btn('challenge','<span class="toggle"></span> Fティアからの下克上モード','playmode',false,'aria-pressed="'+challenge+'"')}
  <div class="about-time">${icon('time')} 1プレイ 約5〜10分　／　自動セーブ</div>
+ ${typeof location!=='undefined'&&/^https?:$/.test(location.protocol)?'<a class="ranking-link" href="./profiles.html?ranking=M">72人の婚活ランキングを見る</a>':btn('ranking','72人の婚活ランキングを見る','ranking-link')}
  </section>`;window.scrollTo(0,0)
 }
 
@@ -48,10 +49,19 @@ function toolbar(){
  <div class="row wallet">${icon('yen')}<span>${s.cash.toLocaleString('ja-JP')}</span></div>
  <div class="row timeleft">${icon('time')}<span><small>残り</small> ${180-s.day}<small> 日</small></span></div></div>`
 }
+function groomingPrep(){
+ const a=assessments[s.player.cast];
+ if(!a)return '';
+ const next=preparedRating(s),gain=next.meeting-a.meeting;
+ const heading=gain?(s.prepared?'準備完了':'準備すると')+'　清潔感 '+a.parts[4]+' → '+next.parts[4]+'点':'清潔感　'+a.parts[4]+'点満点';
+ const message=!gain?a.groomingNote:s.prepared?'身支度を習慣にしました。これからのお見合いで「会った印象」が'+next.meeting+'点になります。':a.groomingNote+' 準備を習慣にすると、今後のお見合いで「会った印象」が'+gain+'点上がります。';
+ return `<div class="prep" aria-live="polite"><b>${heading}</b><p>${message}</p>
+ ${gain&&!s.prepared?key('prepare','身だしなみを整える','compact white'):''}</div>`
+}
 function agePreference(){
  const wide=s.ageMode==='all';
  const option=(mode,label,chosen)=>btn('age/'+mode,(chosen?icon('check'):'')+label,'',false,'aria-pressed="'+chosen+'"');
- return `<div class="age-pref">
+ return groomingPrep()+`<div class="age-pref">
  <b>紹介してほしいお相手</b>
  <div role="group" aria-label="お相手の年齢">${option('near','同年代を優先',!wide)}${option('all','年齢を問わない',wide)}</div>
  <p aria-live="polite">${wide?'年齢差にかかわらず、幅広くご紹介します。':s.player.age+'歳のあなたと、年齢差が5歳以内の方を優先してご紹介します。'}</p></div>`
@@ -114,12 +124,17 @@ function meets(){
  }).join('')}</div>${action(key('reply',s.want.length?s.want.length+'人に交際希望を送る '+icon('mail'):'全員を見送る',s.want.length?'':'white'))}
  </div>`
 }
+function replyNote(c){
+ if(c.status==='no'&&c.prepFeedback==='missed')return '「お話は楽しかったです。ただ、身だしなみが少し気になってしまって……」';
+ if(c.status==='dating'&&c.prepFeedback==='helped')return '「きちんと準備して来てくれたのが伝わって、うれしかったです。また会いたいです！」';
+ return {dating:'「次に会える日を楽しみにしています！」',pass:'お見合い不成立',no:'先方からお見送りのお返事がありました。',declined:'お見送りの意向をお伝えしました。'}[c.status]
+}
 function letter(){
  let a=active(s);
  return `<div class="slim">${title('MESSAGE　／　相談所からの連絡',a.length?a.length+'人と仮交際成立！':'お返事が届きました')}
  ${guide(a.length?'連絡先を交換しました。'+(a.length>1?'一人ずつ会ってみましょう。':'次は初デートですね。')+'「一緒にいると自然に話せるかな？」と、デート中の自分の気持ちにも目を向けてみてくださいね。':'今回は仮交際に進む方はいませんでした。また別のお相手をご紹介しますね。')}
  <div class="stack">${s.meet.map(id=>{
-   const c=byId(s,id);return `<div class="sheet resultline">${pic(c,'small')}<div class="grow"><b>${c.name}さん</b><p>${({dating:'「次に会える日を楽しみにしています！」',pass:'お見合い不成立',no:'先方からお見送りのお返事がありました。',declined:'お見送りの意向をお伝えしました。'})[c.status]}</p></div>${c.status==='dating'?badge('仮交際','rose'):''}</div>`
+   const c=byId(s,id);return `<div class="sheet resultline">${pic(c,'small')}<div class="grow"><b>${c.name}さん</b><p>${replyNote(c)}</p></div>${c.status==='dating'?badge('仮交際','rose'):''}</div>`
  }).join('')}</div>
  ${action(key('hub',a.length?'デートの予定を決める '+icon('next'):'次のご縁を探す '+icon('next')))}</div>`
 }
@@ -386,29 +401,34 @@ function castBook(){
    <div class="bio profile-info"><span>${p.job}</span><span>${p.height}cm</span><span>年収${p.salary}万円</span></div>
    <p>${castData[cast][3]}</p>${ratingPanel(cast)}${aboutMe(p)}</article>`
  };
- return `<details class="castbook"><summary>${castIds.length}人の写真と総合評価を見る</summary>
- <p>左が日常、右が相談所での一枚です。収入は年収（万円）を50で割って四捨五入し、4点を足します。上限は30点です。生活力と対話力は一人ひとりの暮らしや人との接し方から設定しています。</p>
- ${RANK.map((_,i)=>{
-    const list=tierPools.f[i].concat(tierPools.m[i]);
-    return `<details><summary>${rank(i)}　${rankDescriptions[i]}（${list.length}人）</summary>${list.map(entry).join('')}</details>`
- }).reverse().join('')}</details>`
+ return `<details class="castbook"><summary>${castIds.length}人の婚活ランキングを見る</summary>
+ <p>左が日常、右が相談所の写真。IBJの公開資料を参考にしたゲーム独自の初期評価です。同点は同順位です。</p>
+ <p>${RANK.map((r,i)=>r+' '+rankDescriptions[i]).reverse().join(' ／ ')}</p>
+ ${['m','f'].map(g=>{
+    const list=pools[g].slice().sort((x,y)=>assessments[y].total-assessments[x].total||castIds[x].localeCompare(castIds[y]));
+    return `<details><summary>${g==='m'?'男性':'女性'}ランキング（${list.length}人）</summary>${list.map(entry).join('')}</details>`
+ }).join('')}</details>`
 }
 function showHelp(){
  const sample=(g,seed)=>key('sample/'+g+seed,(g==='f'?'女性・':'男性・')+sampleGame(seed,g).player.name,'compact '+(g==='f'?'pink':'cyan'));
  const startFunds=g=>{const {player:p,fund}=sampleGame(7349,g);return p.name+'　年収'+p.salary+'万円・資金'+fund/10000+'万円'};
  dialog('遊び方',`<div class="help">
  <h3>180日以内に、二人で婚約しよう</h3>${guide('担当プランナーのこはるです。お見合いの日程を調整したり、デート中に「仲人に相談」でお返事のヒントをお伝えしたりします。')}<p>性別を選び、運命ガチャで主人公を決定。演出はスキップできます。相談所で身だしなみを整えて撮影すると、S未満なら通常10％、写真映えの特性があれば20％の確率で1ティア上がります。Fは最低、Sは最高。入会後の会話で何度でも変わります。</p>
- <p>初期ランクは写真20点・収入30点・生活力25点・対話力25点の合計で決まります。総合82点からS。活動中のランクが高いほど、お見合いのお誘いも届きやすくなります。</p>
+ <p>初期ランクは「プロフィール」と「会った印象」が各50点。合計${rankFloors[MAX_TIER]}点からSです。年齢・身長・年収・写真はお見合いのきっかけに、清潔感・対話力・生活力は仮交際の返事に影響します。</p>
+ <p>男性の清潔感は22点満点。写真撮影のあとに「身だしなみを整える」と、初期順位はそのままで、以降のお見合いで好印象を持たれやすくなります。すでに満点の人は準備万端です。</p>
  ${!s?`<details class="sample"><summary>新しい8人で始める</summary>
  <p>選んだ主人公で、撮影からお見合いまで体験できます。そのまま婚約まで遊べます。</p>
- ${[['m',167,30,24,125],['f',10,41,30,73]].map(([g,...seeds])=>`<div class="new-cast">${seeds.map(seed=>sample(g,seed)).join('')}</div>`).join('')}</details>
+ ${[['m',109,36,10,30],['f',10,36,30,175]].map(([g,...seeds])=>`<div class="new-cast">${seeds.map(seed=>sample(g,seed)).join('')}</div>`).join('')}</details>
+ <details class="sample"><summary>年収1,000万円を超える二人を比べる</summary>
+ <p>お誘いの多い冬真と、会うと好印象の岳人。身だしなみや会話で、次のデートにつながるか試してみましょう。</p>
+ <div class="row">${sample('m',136)}${sample('m',109)}</div></details>
  <details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>主人公と出会いを固定した再現用のガチャです。攻略メモと同じ相手に会うには、撮影後の「年齢を問わない」をそのままにしてください。</p>
 <div class="scenario"><b>Fランクからの逆転</b><p>初期 F → 撮影後 F<br>${startFunds('f')}<br>${startFunds('m')}</p>
 <div class="row">${sample('f',7349)}${sample('m',7349)}</div></div>
 <div class="scenario"><b>最高ティアを守れる？</b><p>初期 S → 撮影後 S　／　すれ違いが続くと転落も</p>
 <div class="row">${sample('f',4)}${sample('m',4)}</div></div></details>`:''}
  ${castBook()}<h3>01　お見合いから婚約まで</h3><p>撮影後と、交際を終えて次のお相手を探すときに、紹介の条件を選べます。「同年代を優先」は年齢差5歳以内の方が中心です。「年齢を問わない」は全世代が対象です。</p>
- <p>お誘いと紹介から、女性は1〜3人、男性は3人を選びます。写真の虫眼鏡から総合評価の内訳も確認できます。「お誘い」の方を選ぶとお見合いが成立します。</p>
+ <p>お誘いと紹介から、女性は1〜3人、男性は3人を選びます。写真の虫眼鏡から総合評価の内訳も確認できます。「お誘い」の方を選ぶとお見合いが成立します。3人を選ぶと仲人がサポートし、少なくとも1人から交際希望が届きます。</p>
  ${relationshipSteps()}
  <h3>02　しぐさから気持ちを読む</h3>
  <p>デートは1回10日で${TALKS_PER_DATE}問。セリフとしぐさを見て、聞く・提案・好意・待つ・本音の5つから選びます。気持ちが通じる返事は2つ。急いで答えを出さずに待つことや、迷いを素直に話すことも大切です。</p>
@@ -466,6 +486,7 @@ function self(){
  let p=s.player;
  dialog('あなたのプロフィール',`<div class="introprofile">${pic(p,'large')}<div>${brief(p)}<div class="row">初期 ${rank(s.birth)} → 現在 ${rank(tier(s))}</div></div></div>
  ${ratingPanel(p.cast,s.birth)}
+ ${s.prepared?groomingPrep():''}
  ${aboutMe(p)}
  ${traits(p)}
  <div class="wish">${tier(s)===MAX_TIER?'最高のSティアです。':'次のティアまであと'+pointsToNext(s)+'ポイント。'}<br>初期資金 ${cash(s.fund)}　累計支出 ${cash(s.spent)}</div>
@@ -546,6 +567,7 @@ function route(raw){
   case 'sound':audioEnabled=!audioEnabled;storeLocal('sound',audioEnabled);if(audioEnabled)sound('high');else stopSounds();head();return;
   case 'challenge':challenge=!challenge;home();return;
   case 'help':showHelp();return;
+  case 'ranking':dialog('婚活ランキング',castBook());$('dialog').querySelector('.castbook').open=true;return;
   case 'stages':dialog('お見合いから婚約まで',relationshipSteps()+relationshipRules()+action(key('close','予定に戻る')));return;
   case 'close':$('dialog').close();return;
   case 'settings':settings();return;
@@ -571,9 +593,13 @@ function route(raw){
   case 'reveal':finishDraw(true);return;
   case 'welcome':if(s?.phase==='drawn'){stopSounds();sound('tick');welcome()}return;
   case 'shoot':if(s?.phase!=='drawn')return;stopSounds();shoot(s);sound(s.photo>s.birth?'photoUp':'photo');break;
-  case 'age':case 'find':
+  case 'age':case 'find':case 'prepare':
     if(s.phase!=='profile'&&!(s.phase==='hub'&&!active(s).length))return;
     if(a==='find'){board(s);break}
+    if(a==='prepare'){
+     if(s.prepared||preparedRating(s)===assessments[s.player.cast])return;
+     s.prepared=true;stay=true;break
+    }
     if(!['near','all'].includes(x))return;
     s.ageMode=x;render(true);
     $('stage').querySelector('.age-pref [aria-pressed="true"]').focus({preventScroll:true});return;

@@ -189,21 +189,27 @@
 }
 @keyframes petals{from{opacity:0;transform:translate(-50%,90px) rotate(-65deg)}50%{opacity:1}to{opacity:.7}}
 @keyframes foil-sweep{from{transform:skew(-23deg)}to{transform:translateX(300%) skew(-23deg)}}
-@media(max-height:690px){
- .fortune{min-height:calc(100svh - 92px);gap:19px;padding-block:4px}
- .fate-frame{width:min(61vw,34svh)}
+@media(max-height:960px){
+ .fortune{min-height:calc(100svh - 92px);gap:18px;padding-block:4px}
+ .fate-frame{width:min(65vw,clamp(155px,100svh - 620px,315px))}
  .fate-panel{padding-block:7px 14px}
  .fate-stats{margin:6px auto 9px;padding-top:5px}
  .fate-panel .drawcta{min-height:44px;padding:7px}
 }
-@media(max-height:665px) and (orientation:portrait){
+@media(max-height:730px) and (orientation:portrait){
  .fortune{gap:12px;padding-top:0}
- .fate-frame{width:min(60vw,27svh)}
+ .fate-frame{width:min(60vw,clamp(122px,100svh - 520px,195px))}
  .fate-panel p{display:none}
  .fate-panel{margin-top:4px}
  .fate-panel h1{font-size:19px}
  .fate-stats{margin-top:2px;padding-top:2px}
  .fate-label{font-size:13px}
+}
+@media(max-height:640px) and (orientation:portrait){
+ .fortune .fate-label{display:none}
+ .fortune .rating-parts i{display:none}
+ .fortune .fate-stats{margin-bottom:4px;row-gap:0}
+ .fortune .fate-panel{padding-block:5px 8px}
 }
 @media(max-height:480px) and (orientation:landscape){
  .fortune{display:grid;grid-template-columns:32% 59%;max-width:746px;margin:auto;justify-items:center;gap:10px 6%}

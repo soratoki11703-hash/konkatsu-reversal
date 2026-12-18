@@ -1,9 +1,10 @@
 const RANK=['F','E','D','C','B','A','S'];
 // Initial evaluation only. After entry, studio and conversation bonuses use the activity meter.
-const rankFloors=[0,50,56,62,68,74,82];
+const rankFloors=[0,56,61,69,74,79,84];
 const rankDescriptions=rankFloors.map((min,i)=>min+'〜'+((rankFloors[i+1]??101)-1)+'点');
-const ratingLabels=['写真','収入','生活力','対話力'];
-const ratingLimits=[20,30,25,25];
+const ratingLabels=['年齢','身長','年収','写真','清潔感','対話力','生活力'];
+// Game weights, not statistics. Both stages are scored independently out of 50.
+const ratingLimits={M:[12,6,17,15,22,18,10],F:[15,3,12,20,16,22,12]};
 const labels=['共感','提案','好意','一歩引く','誠実さ'];
 // [art ID, character, photo points (0–20), what stands out in the original shot].
 // Saves refer to the array index. Keep this order stable, even when a rank changes.
@@ -233,16 +234,116 @@ const interviews={
  F35:[20,17,'暮らしの動線を考えるのが得意。自分の希望を伝えるまでじっくり考えます。'],
  F36:[22,20,'家の中に季節を取り込むのが上手。話を急かさずゆっくり聞けます。']
 };
-function evaluateProfile(photo,salary,life,talk){
- const income=Math.min(ratingLimits[1],4+Math.round(salary/50));
- const parts=[photo,income,life,talk],total=parts.reduce((a,b)=>a+b,0);
- const rank=rankFloors.filter(min=>total>=min).length-1;
- return {parts,total,rank}
+// Interview notes describe habits before meeting someone, independent of facial features.
+// [preparation out of 16, specific habits or practical advice]
+const grooming={
+ M01:[9,"外食のあとは鏡で口元を確認。シャツの胸元も見ておくと安心です。"],
+ M02:[14,"ジム帰りもシャワーを浴び、洗い立ての白いシャツに着替えています。"],
+ M03:[11,"ニットの毛玉をこまめに取り、外出前には眼鏡も磨いています。"],
+ M04:[2,"朝の待ち合わせには寝ぐせが残りがち。髪を整える時間を確保しましょう。"],
+ M05:[13,"試合の後は一度帰宅。髪も洗ってから待ち合わせに向かいます。"],
+ M06:[9,"スーツはきれいに保っています。休日の靴も磨くと足元が引き締まります。"],
+ M07:[7,"ヘルメットを脱いだら、髪の乱れを直すひと手間があると好印象です。"],
+ M08:[8,"よく着るベストは、出かける前に毛玉を取るとすっきり見えます。"],
+ M09:[5,"外食のにおいが上着に残りがち。帰宅後に風を通しておきましょう。"],
+ M10:[12,"トレーニングの後は銭湯へ。着替えと洗い立てのタオルを持参します。"],
+ M11:[14,"在宅勤務の日も朝から髪を整え、人と会う前にはひげもチェックします。"],
+ M12:[15,"散歩用と外出用の上着を分け、出かける前には犬の毛も丁寧に取ります。"],
+ M13:[8,"シャツは毎日替えています。食事の後は口元のケアも忘れずに。"],
+ M14:[6,"作業の後は着替えても靴に土が残りがち。外出用に履き替えると安心です。"],
+ M15:[3,"仕事に集中すると髪も眼鏡も触りがち。髪を整え、レンズの指紋も拭きましょう。"],
+ M16:[7,"釣りの後に会う日は、道具を片付けた後で爪の間まで洗うと安心です。"],
+ M17:[14,"パン作りの後は粉を払い、指先を洗ってから外出用の服に着替えます。"],
+ M18:[15,"ヘッドホンを外した後も髪を整え、ギターを弾いた後は指先までケアします。"],
+ M19:[16,"革靴のつま先からシャツの袖口まで、手入れが行き届いています。"],
+ M20:[2,"洗った服を重ねたままでしわが残りがち。干すときに伸ばしてみましょう。"],
+ M21:[16,"夜の約束にも替えのシャツを用意。襟元を整え、靴の汚れも落とします。"],
+ M22:[13,"夜勤明けはひと眠りしてから入浴。待ち合わせ前には眼鏡も磨きます。"],
+ M23:[9,"泳いだ後は髪を乾かしています。耳の後ろや襟足まで拭くとすっきりします。"],
+ M24:[1,"出張帰りは襟のしわ、汗のにおい、靴の汚れが気になります。シャツを替えて靴を磨きましょう。"],
+ M25:[13,"整備の後は手の油を丁寧に落とし、爪の間まで確かめています。"],
+ M26:[12,"花の手入れを終えたら手を洗い、ひげの輪郭もこまめに整えています。"],
+ M27:[3,"伸びた前髪が気になって何度も触りがち。会う前に整えておきましょう。"],
+ M28:[10,"屋台を手伝った後は、においのついた服を着替えてから出かけます。"],
+ M29:[4,"撮影で泥がはねた靴のまま出かけがち。待ち合わせ前に拭くと好印象です。"],
+ M30:[14,"仕事着と私服を分け、朝の支度で口ひげもきれいに整えます。"],
+ M31:[13,"食事の席では香水を控えめに。ジャケットは着るたびにブラシをかけます。"],
+ M32:[14,"診療着から着替え、服についた犬の毛を粘着ローラーで丁寧に取ります。"],
+ M33:[16,"眼鏡を磨き、襟元にアイロンをかけ、爪まで短く整えてから出かけます。"],
+ M34:[13,"料理のにおいが移らないように、外出用の服は別の部屋で保管します。"],
+ M35:[8,"街歩きの後は、スニーカーの白い部分まで拭くと足元がすっきりします。"],
+ M36:[15,"毎朝ひげの長さをそろえ、上着の肩についたほこりも払っています。"],
+ F01:[9,"食事の後は口元を確認。前髪も整えてから席に戻ると一層すっきりします。"],
+ F02:[5,"締め切り前は寝ぐせを直す余裕がないことも。朝の支度に少しゆとりを。"],
+ F03:[14,"外回りの合間にも白いシャツの襟元や、靴の汚れを確かめています。"],
+ F04:[13,"朝のランニング後はシャワーを浴び、結んでいた髪も整え直します。"],
+ F05:[8,"三つ編みは丁寧です。出かける前にニットの毛玉も取るとすっきりします。"],
+ F06:[7,"訪問先から戻った後は、靴の汚れもその日のうちに落としておくと安心です。"],
+ F07:[15,"黒のジャケットは着る前にブラシをかけ、肩や背中のほこりも取ります。"],
+ F08:[11,"手芸の後は糸くずを取り、ほつれた袖口もこまめに繕っています。"],
+ F09:[12,"通勤で髪が乱れても、待ち合わせ前には鏡を見て結び直しています。"],
+ F10:[2,"朝は支度を急いで寝ぐせが残りがち。前夜に服を選ぶと髪を整える余裕ができます。"],
+ F11:[9,"長い髪は丁寧にとかしています。食事のときは軽くまとめると安心です。"],
+ F12:[1,"部屋着のまま外出しがち。首元の伸びていない服に替えてみましょう。"],
+ F13:[13,"壁を登った後は指先の粉をきれいに洗い流し、爪の先まで整えます。"],
+ F14:[15,"アクセサリーは使うたびに磨き、身につける日は指先の手入れも欠かしません。"],
+ F15:[14,"お茶の席では香りを控え、着物の襟や袖口まで丁寧に整えます。"],
+ F16:[8,"陶芸の後は手を洗っても、爪の際に土が残っていないか確認すると安心です。"],
+ F17:[13,"仕事用のブラウスは週末にまとめてアイロンをかけ、襟元を整えています。"],
+ F18:[12,"畑仕事の後は靴を履き替え、手袋を外したら爪の間まで洗います。"],
+ F19:[4,"海辺で遊んだ後の砂や汗が残りがち。着替えと替えの靴を用意しましょう。"],
+ F20:[9,"制服の手入れは丁寧です。私服の袖口も出かける前に確認してみましょう。"],
+ F21:[16,"発表会の後も髪と襟元を整え直し、食事の席では香りも控えめです。"],
+ F22:[12,"絵を描くときは専用の上着を着て、袖口に絵の具がつかないようにします。"],
+ F23:[13,"演奏後は口元をさっと整え、汗を拭くためのハンカチも用意しています。"],
+ F24:[7,"木工の後は、服の背中や髪についた木くずまで払っておくと安心です。"],
+ F25:[14,"レッスンの前に眼鏡を磨き、指先と爪の手入れも習慣にしています。"],
+ F26:[9,"練習後はシャワーでさっぱり。濡れたタオルは別の袋に入れましょう。"],
+ F27:[13,"勤務後の約束には着替えを用意。髪も整え直してから出かけます。"],
+ F28:[12,"売り場に立つ前は鏡で全身を確認し、靴のかかとも手入れしています。"],
+ F29:[6,"海上がりは髪に潮が残りがち。しっかりすすいでから乾かすと快適です。"],
+ F30:[3,"外出着に猫の毛がついたままのことも。玄関に粘着ローラーを置くと便利です。"],
+ F31:[4,"香水を何度もつけ直しがち。食事の席では香りを控えると好印象です。"],
+ F32:[14,"花を生けた後は花粉が服についていないか確認し、手元も整えています。"],
+ F33:[10,"在宅の日も着替え、外出前には眼鏡のレンズを丁寧に拭いています。"],
+ F34:[15,"お弁当作りにはエプロンを使い、外出前に手元と服の汚れを確認します。"],
+ F35:[14,"現場用と街歩き用の靴を分け、淡い色の上着もこまめに手入れしています。"],
+ F36:[13,"いつも洗い立てのハンカチを持ち歩き、カーディガンの毛玉も取っています。"]
+};
+const rankForScore=total=>rankFloors.filter(min=>total>=min).length-1;
+function heightPoints(gender,height){
+ if(gender==='M')return height>=172?6:height>=170?5:height>=166?4:height>=162?3:2;
+ // A small compatibility factor based on the actual fictional cast.
+ const matches=castData.filter(([id])=>{
+  const gap=castProfiles[id][1]-height;
+  return id[0]==='M'&&gap>=9&&gap<=16
+ });
+ return matches.length>=8?3:2
 }
-const assessments=castData.map(([id,,photo])=>{
- const [life,talk,note]=interviews[id];
- return {...evaluateProfile(photo,castProfiles[id][3],life,talk),note}
-});
+function evaluateProfile({gender,age,height,salary,photo,life,talk,clean}){
+ const male=gender==='M',limits=ratingLimits[gender];
+ const agePoints=Math.max(0,limits[0]-Math.ceil(Math.max(0,age-(male?34:32))/2));
+ const income=male?Math.min(salary,700)/50+Math.max(0,salary-700)/130:4+salary/100;
+ const scaled=(n,i,max)=>Math.round(n*limits[i]/max);
+ const parts=[agePoints,heightPoints(gender,height),Math.min(limits[2],Math.round(income)),
+  scaled(photo,3,20),scaled(clean,4,16),scaled(talk,5,25),scaled(life,6,25)];
+ const profile=parts.slice(0,4).reduce((sum,n)=>sum+n,0);
+ const meeting=parts.slice(4).reduce((sum,n)=>sum+n,0);
+ const total=profile+meeting;
+ return {gender,parts,limits,profile,meeting,total,rank:rankForScore(total),clean}
+}
+function assessCast(cast,clean){
+ const [id,,photo]=castData[cast],gender=id[0];
+ const [age,height,,salary]=castProfiles[id], [life,talk,note]=interviews[id];
+ const [usual,groomingNote]=grooming[id];
+ return {...evaluateProfile({gender,age,height,salary,photo,life,talk,clean:clean??usual}),groomingNote,note}
+}
+const assessments=castData.map((_,cast)=>assessCast(cast));
+for(const a of assessments){
+ const group=assessments.filter(b=>b.gender===a.gender);
+ a.position=1+group.filter(b=>b.total>a.total).length;
+ a.groupSize=group.length
+}
 const castRanks=assessments.map(a=>a.rank);
 const skills=[
  ['共感のひと言','共感が届くと、信頼がさらに2上がる。'],
