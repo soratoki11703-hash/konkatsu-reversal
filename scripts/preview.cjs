@@ -28,7 +28,7 @@ function gallery(){
 }
 function render(){
  document.body.className='drawn';head();
- $('stage').innerHTML='<div class="shell">'+drawn()+'</div>';
+ $('stage').innerHTML='<div class="shell">'+drawn()+'</div>'+drawBackdrop();
  const again=document.querySelector('[data-a=welcome]');
  again.innerHTML='もう一度見る '+icon('next');
  window.scrollTo(0,0)
@@ -58,13 +58,13 @@ const skin=read('style.css').replace(/url\(data:image[^)]*\)/g,(url,at,css)=>{
 });
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8')
 .replace(/<title>[^<]*<\/title>/,'<title>婚活リバーサル！｜運命ガチャ演出集</title>')
-.replace(/<style>[^]*?<\/style>/,()=>'<style>'+skin+'\n'+read('gacha.css')+'\n'+read('rating.css')+`
+.replace(/<style>[^]*?<\/style>/,()=>'<style>'+skin+'\n'+read('gacha.css')+'\n'+read('rating.css')+'\n'+read('portrait.css')+`
 .examples{display:flex;align-items:center;justify-content:space-evenly;gap:7px;max-width:380px;margin:29px auto 20px}
 .examples .rank.lg{width:clamp(30px,10.5vw,44px);height:clamp(37px,12.5vw,48px);font-size:clamp(22px,7.5vw,30px)}
 .pick-level{min-height:48px}.pick-level:hover .rank,.pick-level:focus-visible .rank{box-shadow:0 0 0 3px #fff,0 0 0 5px #e24f78}
 .preview-intro{font-size:13px;color:#71506e;line-height:1.8}
 @media(max-width:380px){.examples{gap:4px}.drawbox{padding-inline:10px}}
 </style>`)
-.replace(/<script>[^]*?<\/script>/,()=>'<script>\n(()=>{"use strict";\n'+js+'\n})();\n</script>');
+.replace(/<script>[^]*?<\/script>/,()=>'<script>\n(()=>{"use strict";\n'+js+'\n'+read('portrait.js')+'\n})();\n</script>');
 fs.writeFileSync(path.join(root,'gacha-preview.html'),html.replace(/^ +$/gm,''));
 console.log('OK — 7 sample draws',ids.join(' '))

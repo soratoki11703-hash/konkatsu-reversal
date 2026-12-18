@@ -59,10 +59,11 @@ function finishDraw(skipped){
  }
  document.querySelector('[data-a="welcome"]').focus({preventScroll:true})
 }
+// Keep the backdrop outside the fitted card so it always covers the frame.
+const drawBackdrop=()=>`<div class="fate-bg rarity-${s.birth}" aria-hidden="true"></div>`;
 function drawn(){
  const p=s.player, level=s.birth, rankName=RANK[level];
  return `<section class="fortune rarity-${level}" aria-label="ガチャ結果">
-  <div class="fate-bg" aria-hidden="true"></div>
   <div class="fate-label">02　／　プロフィール総合評価</div>
   <div class="fate-frame">
    ${stardust(level)}

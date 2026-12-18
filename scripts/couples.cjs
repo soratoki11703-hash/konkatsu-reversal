@@ -64,19 +64,36 @@ button:hover,select:hover{border-color:var(--accent)}
 #shortcuts button{background:transparent;border:0;padding:0;white-space:nowrap;font:600 14px var(--mincho)}
 #shortcuts img{display:block;object-fit:cover;width:100%;height:clamp(65px,7.4vw,88px);object-position:50% 20%;margin-bottom:7px;border-radius:4px}
 #shortcuts [aria-pressed=true] img,#shortcuts button:hover img{outline:2px solid var(--gold);outline-offset:2px}
-@media(max-width:800px){
- main{grid-template-columns:1fr;gap:19px;width:min(490px,90%);padding:20px 0 36px}
+@media all{
+ body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);min-height:100dvh}
+ main{grid-template-columns:minmax(0,1fr);gap:10px;width:min(430px,94%);padding:8px 0}
  header{text-align:center}
- h1{font-size:27px;margin-top:.12em}
+ h1{font-size:22px;margin:0}
  .brand{font-size:11px;justify-content:center}
  .brand:before,.brand:after{content:"";width:22px;background:var(--gold);height:1px}
  figure{grid-row:2}
- canvas{max-height:53svh}
+ canvas{max-height:clamp(100px,100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 448px,435px)}
  .frame{padding:5px}
- figcaption{margin-top:11px;font-size:15px}
- .controls{gap:14px}
- select{height:43px;margin-top:4px}
+ figcaption{margin-top:4px;font-size:14px}
+ .controls{gap:8px}
+ select{height:38px;margin-top:0;padding-inline:7px}
+ .pair{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .controls>label,.pair label{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px}
+ .radio label{padding:7px 0}
+ #save{min-height:41px}
+ .picks{padding-top:6px}
+ #shortcuts{gap:8px;margin-top:6px}
+ #shortcuts img{height:clamp(36px,8dvh,66px);margin-bottom:4px}
  #shortcuts button{font-size:13px}
+}
+@media(max-height:615px){
+ main{gap:6px}
+ h1{font-size:18px}
+ .brand,.picks .legend{display:none}
+ canvas{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 356px)}
+ #shortcuts button{font-size:11px}
+ #shortcuts img{height:34px}
+ .controls{gap:6px}
 }
 </style></head>
 <body>

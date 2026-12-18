@@ -6,7 +6,7 @@
 .rarity-4{--gem:#bc79ff;--lit:#f4e5ff;--shade:#6027a4;--deep:#4d2180}
 .rarity-5{--gem:#ff679e;--lit:#ffe4dd;--shade:#a31053;--deep:#91245d}
 .rarity-6{--gem:#ffb731;--lit:#fff6b5;--shade:#9d4a0b;--deep:#732f5c}
-.draw-show,.fortune{
+.draw-show,.fortune,.fate-bg{
  --foil:linear-gradient(128deg,var(--shade),var(--gem) 11%,white 27%,var(--gem) 42%,var(--shade) 61%,var(--lit) 82%,var(--gem));
  --aura:radial-gradient(ellipse at 50% 43%,var(--gem),var(--deep) 56%,#241641 100%)
 }
@@ -112,8 +112,8 @@
  background:repeating-conic-gradient(from 6deg at 50% 38%,transparent 0 10deg,var(--lit) 11deg 14deg,transparent 16deg 20deg);
  mask:radial-gradient(ellipse at 50% 38%,#000 0,transparent 68%)
 }
-.rarity-0 .fate-bg:before,.rarity-1 .fate-bg:before{opacity:.11}
-.rarity-6 .fate-bg:after{
+.rarity-0.fate-bg:before,.rarity-1.fate-bg:before{opacity:.11}
+.rarity-6.fate-bg:after{
  content:'';position:absolute;inset:0;opacity:.48;
  background:conic-gradient(from -25deg at 50% 38%,#ffce67,#f8a2ff,#7ee5ff,#77ffcb,#fff497,#fe918c,#ffce67);
  mask:radial-gradient(ellipse at 50% 38%,black 10%,transparent 75%)

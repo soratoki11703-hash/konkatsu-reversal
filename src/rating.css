@@ -4,7 +4,7 @@
 .rating-total span{margin-left:auto;font-size:12px}
 .rating-stage{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:6px;padding:7px 0 5px;font-size:11px;font-weight:800;letter-spacing:0;color:#715b7c;text-align:center}
 .rating-stage+.rating-stage{border-top:1px solid #e5d7ec}
-.rating-stage>div:first-child{color:#603789;border-right:1px solid #dac9e6;padding-right:4px}
+.rating-stage>div:first-child{color:#603789;border-right:1px solid #dac9e6;padding-right:4px;white-space:nowrap;letter-spacing:-.04em}
 .rating-stage+.rating-stage>div:first-child{color:#91355b}
 .rating-stage strong{display:block;font-size:16px;font-weight:900;line-height:1.3;font-variant-numeric:tabular-nums}
 .rating-stage strong small{color:inherit;font-size:10px;opacity:.82}

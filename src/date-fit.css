@@ -1,0 +1,144 @@
+/* Dates stay in the portrait column on phones and large screens alike. */
+body:is(.place,.intro,.recap,.talk) #stage{
+ --gap:clamp(5px,1.4dvh - 2px,11px);
+ --pad:clamp(6px,3dvh - 10px,15px);
+ --copy:clamp(12px,1.2dvh + 5.8px,15px);
+ --portrait-size:clamp(68px,21dvh - 42px,130px)
+}
+body:is(.place,.intro,.recap) #stage .page-title{line-height:1.3;margin:0 0 var(--gap)}
+body:is(.place,.intro,.recap) #stage .page-title h1{margin:2px 0 0}
+body:is(.place,.intro,.recap) #stage .kicker{display:block;font-size:12px;letter-spacing:.065em}
+body:is(.place,.recap) #stage .guide{
+ gap:10px;padding:var(--pad) 10px;align-items:center;line-height:1.4;margin:calc(var(--gap) + 2px) auto
+}
+body:is(.place,.recap) #stage .guide p{font-size:var(--copy)}
+body:is(.place,.recap) #stage .guide b{font-size:12px}
+body:is(.place,.recap) #stage .guide .pic{width:clamp(38px,7.4dvh,56px)}
+body.place #stage .places{gap:calc(var(--gap) + 2px)}
+body.place #stage .places .option{padding:var(--pad) 13px;line-height:1.35;gap:6px;font-size:15px}
+body.place .option p{margin:1px 0 0;font-size:var(--copy)}
+body.place #stage .backline{margin-top:calc(var(--gap) + 5px)}
+body.place .backline button{width:100%;min-height:38px}
+body:is(.place,.intro,.recap,.talk) #stage .badge{font-size:11px;padding:2px 5px}
+body:is(.intro,.recap) #stage .startdate{padding:var(--pad) 11px;line-height:1.42}
+body:is(.intro,.recap) .startdate .introprofile{gap:10px}
+body.intro .introprofile .large{width:min(32%,var(--portrait-size))}
+body.intro .startdate .introprofile p{font-size:var(--copy);margin:1px 0}
+body.intro .startdate .name{font-size:16px}
+body:is(.intro,.recap) #stage :is(.note,.wish){padding:var(--gap) 10px;font-size:var(--copy);line-height:1.42;margin-top:var(--gap)}
+body:is(.intro,.recap) #stage :is(.note,.wish) b{font-size:13px;margin-bottom:1px}
+body.intro .startdate .meters{margin:var(--gap) 0 0}
+body.recap .startdate .medium{width:min(26%,var(--portrait-size))}
+body.recap .startdate h3{font-size:14px}
+body.recap .startdate .row{gap:4px}
+body.recap .startdate .rank{width:21px;height:21px;font-size:14px}
+body.recap .startdate .meters{margin:5px 0 0}
+body.recap .startdate .requirements{padding-top:var(--gap);margin-top:var(--gap);gap:3px;font-size:13px}
+body.recap .startdate .goals{gap:2px 8px;font-size:12px;letter-spacing:-.02em}
+body.recap #stage .actions{flex-wrap:nowrap;gap:7px}
+body.recap #stage .actions .btn{padding-inline:8px;flex:auto;gap:3px;font-size:14px}
+body:is(.intro,.recap,.talk) #stage .meters{gap:clamp(1px,1.4dvh - 6px,6px)}
+body:is(.intro,.recap,.talk) #stage .meter{gap:6px;font-size:clamp(11px,1.8dvh,13px);line-height:1.25}
+body:is(.intro,.recap,.talk) #stage .meter :is(b,strong){font-size:clamp(12px,2dvh,14px);line-height:1.25;width:26px}
+body:is(.intro,.recap,.talk) #stage .track{height:clamp(10px,1.85dvh,14px)}
+
+/* Keep the prompt, gesture and all five full-length replies visible together. */
+body.talk .talk-wrap{line-height:1.4}
+body.talk .talk-head{margin:0 0 4px;font-size:13px;line-height:1.25}
+body.talk .talk-head .badge{display:inline-flex;text-shadow:none;vertical-align:1px}
+body.talk .turns strong{font-size:13px}
+body.talk .turns i{width:9px;height:9px}
+body.talk #stage :is(.arena,.reply){padding:0;border-width:2px;box-shadow:0 3px var(--ink)}
+body.talk .battleaside{
+ grid-template-columns:var(--portrait-size) 1fr;gap:13px;padding:4px 10px 0 7px;
+ border-bottom-width:2px
+}
+body.talk .portraitbox .emote{top:-3%;right:-6%;width:35%}
+body.talk .nametag{font-size:12px;padding:0 6px;bottom:-6px}
+body.talk .nametag small{font-size:10px}
+body.talk .battleaside .grow{padding-bottom:5px}
+body.talk .battleaside .row{flex-wrap:nowrap;gap:4px;margin:0 0 3px}
+body.talk .battleaside .link{font-size:12px;line-height:1.35;padding:2px 0}
+body.talk #stage .battleaside .row .badge{flex-shrink:0;font-size:10px}
+body.talk #stage .dialogue{padding:calc(var(--gap) + 2px) 11px var(--gap)}
+body.talk #stage .speech{font-size:calc(var(--copy) + 1px);line-height:1.4;margin:0;letter-spacing:0}
+body.talk #stage :is(.clue,.why){font-size:clamp(12px,1.9dvh,14px);line-height:1.4;padding-top:3px}
+body.talk #stage .tactics{margin:var(--gap) 0 calc(var(--gap) - 2px)}
+body.talk .tactics>span{font-size:14px}
+body.talk .tactics .row{flex:none}
+body.talk .tactics .tinybtn{font-size:13px;min-height:clamp(32px,5.8dvh,40px);padding:3px 8px}
+body.talk #stage .hint{
+ padding:4px 10px;line-height:1.35;color:#573416;text-shadow:none;
+ width:100%;margin:0;font-size:clamp(12px,1.9dvh,14px)
+}
+body.talk #stage .choices{gap:var(--gap)}
+body.talk #stage .choice{
+ min-height:clamp(40px,7.3dvh,63px);gap:7px;font-size:var(--copy);
+ border-width:2px;padding:clamp(2px,1.8dvh - 8px,10px) 9px;
+ box-shadow:inset 0 -2px #eeddd3,0 3px var(--ink)
+}
+body.talk #stage .choice.hinted{background:#fff2b6;box-shadow:inset 0 0 0 3px #ffbd41,0 3px var(--ink)}
+body.talk .choice .chip{width:23px;height:23px;font-size:13px}
+body.talk .choice .icon{width:14px}
+body.talk #stage .choice>span:nth-child(2){line-height:1.38}
+body.talk .choice .stance{font-size:11px;line-height:1.38;margin-right:4px;padding:0 4px}
+
+/* The dialogue log retains the previous lines and bonuses on short screens. */
+body.talk #stage .reply{margin-top:calc(var(--gap) + 2px)}
+body.talk #stage .myline{padding:var(--gap) 11px;font-size:var(--copy)}
+body.talk #stage .reaction{padding:var(--gap) 11px}
+body.talk .reaction>.row{gap:2px;flex-wrap:nowrap;margin-bottom:4px}
+body.talk .reaction .row b{font-size:calc(var(--copy) + 1px)}
+body.talk .reaction .link{flex:none;font-size:12px;padding:4px 0;line-height:1.2}
+body.talk #stage .inner-voice{margin:var(--gap) 0 0;padding:6px 8px;font-size:var(--copy);line-height:1.4}
+body.talk #stage .inner-voice b{font-size:11px;padding:0 4px;line-height:1.4}
+body.talk .rank-progress{padding:var(--gap) 10px;font-size:12px;gap:6px}
+body.talk .follow-up{padding:var(--gap) 10px;font-size:var(--copy);line-height:1.4;margin:calc(var(--gap) + 2px) 0 0;gap:1px 6px}
+body.talk #stage .actions{margin-top:calc(var(--gap) + 3px)}
+body.talk .exchange p{line-height:1.45;font-size:14px;margin:7px 0}
+body.talk .exchange p b{color:#654999}
+body.talk .exchange .clue{padding:0;font-size:13px}
+
+@media(max-width:365px),(max-height:615px){
+ body.talk #stage .choice .icon,body.recap #stage .actions .icon{display:none}
+ body.talk #stage .choice{gap:5px;padding-inline:6px}
+ body.talk .choice .chip{width:20px;height:20px;font-size:12px}
+ body.talk .battleaside .link{font-size:11px}
+ body.recap .startdate .goals{font-size:11px;gap:2px 5px}
+}
+@media(max-height:730px){
+ body.talk #stage .oops :is(.myline,.labels){display:none}
+}
+@media(max-height:615px){
+ body.talk #stage .myline,body.talk #stage .reaction .labels{display:none}
+ body.talk #stage .choice{padding-block:2px}
+ body.talk #stage .choice>span:nth-child(2){line-height:1.3}
+ body.talk .talk-head{font-size:12px;margin-bottom:3px}
+ body.talk .battleaside{padding-top:3px;gap:9px}
+ body.talk #stage .dialogue{padding:7px 9px 5px}
+ body.talk .tactics>span{font-size:13px}
+ body.talk .reaction>.row{margin-bottom:1px}
+ body.talk #stage .reaction,body.talk .follow-up,body.talk .rank-progress{padding-block:4px}
+ body.talk #stage .inner-voice{padding:4px 7px;margin-top:3px}
+ body.talk #stage .hint{padding:2px 7px}
+ body.talk #stage .battleaside .grow{padding-bottom:3px}
+ body.talk #stage .battleaside .row{margin-bottom:1px}
+ body:is(.place,.recap) #stage .guide{padding:6px 8px}
+ body:is(.place,.recap) #stage .guide b{display:none}
+ body.place #stage .places .option{padding-block:5px}
+ body:is(.intro,.recap) #stage :is(.note,.wish){padding:5px 7px}
+ body:is(.intro,.recap) #stage :is(.note,.wish) b{font-size:12px}
+ body.recap #stage .actions .btn{font-size:13px}
+ body.talk .exchange p{font-size:13px;margin:4px 0}
+}
+@media(max-height:525px){
+ body.talk #stage .battleaside .row{display:none}
+ body.talk #stage .answered .battleaside .row{display:flex}
+ body.talk .talk-wrap:not(.answered) .battleaside{grid-template-columns:54px 1fr}
+ body.talk .talk-wrap:not(.answered) .nametag small{display:none}
+ body.talk #stage .answered .dialogue{display:none}
+ body.talk #stage .answered .nametag{bottom:0}
+ body.talk #stage .follow-up{display:block;padding-inline:6px}
+ body.talk #stage .follow-up .icon{display:none}
+ body.talk .exchange p{font-size:12px}
+}

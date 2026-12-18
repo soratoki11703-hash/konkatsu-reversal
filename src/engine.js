@@ -152,6 +152,7 @@ function meetingChance(s,c,prepared=s.prepared){
  return cap(Math.round(64+(a.meeting-34)*1.5+c.fit*8+(tier(s)-s.birth)*2),20,96)
 }
 function board(s){
+ delete s.boardPage;delete s.scheduleId;
  delete s.autoStory;s.autoDates=false;
  if(s.ageMode!=='all')s.ageMode='near';
  const appeal=applicationLevel(s);
