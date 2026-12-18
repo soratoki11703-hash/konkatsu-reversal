@@ -157,8 +157,9 @@
 .fate-panel h1 small{font-size:.58em;margin-left:4px}
 .shot-note{font-size:clamp(12px,3.4vw,14px);text-wrap:balance;word-break:auto-phrase;line-height:1.45;color:#694a64;margin:3px auto 5px}
 .fate-panel p{font-size:clamp(12px,3.5vw,14px);color:var(--shade);font-weight:800;margin:2px auto 9px}
-.fate-stats{display:grid;grid-template-columns:repeat(3,1fr) 1.25fr;margin:10px auto 15px;color:#765972;font-size:12px;border-top:1px solid #d4b2bf80;padding-top:9px}
-.fate-stats div+div{border-left:1px solid #d4b2bf80}
+.fate-stats{display:grid;grid-template-columns:repeat(3,1fr);row-gap:4px;margin:9px auto 13px;color:#765972;font-size:12px;border-top:1px solid #d4b2bf80;padding-top:6px}
+.fate-job{grid-column:1/-1;display:flex;align-items:baseline;justify-content:center;gap:10px}
+.fate-stats div:nth-child(n+3){border-left:1px solid #d4b2bf80}
 .fate-stats b{display:block;font-size:clamp(12px,3.75vw,16px);color:#462641;font-variant-numeric:tabular-nums}
 .fate-panel .drawcta{width:100%;border-radius:32px;background:linear-gradient(#ff86a7,#fa5681);color:white;text-shadow:0 1px 2px #9d244b;border:2px solid #ad365b;box-shadow:0 4px #a3375a,inset 0 2px #ffbad1}
 .stardust{position:absolute;inset:-12%;pointer-events:none}

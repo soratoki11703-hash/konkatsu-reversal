@@ -80,7 +80,9 @@ function drawn(){
    <h1>${esc(p.name)}<small>さん</small></h1>
    <div class="shot-note">${openingNote(s)}</div>
    <p>${reveals[level].message}</p>
-   <div class="fate-stats">${[['年齢',p.age+'歳'],['年収',p.salary+'万円'],['身長',p.height+'cm'],['職業',p.job]].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('')}</div>
+   <div class="fate-stats"><div class="fate-job">職業<b>${esc(p.job)}</b></div>
+    <div>年齢<b>${p.age}歳</b></div><div>身長<b>${p.height}cm</b></div><div>年収<b>${p.salary}万円</b></div>
+   </div>
    ${key('welcome','相談所へ行く '+icon('next'),'pink drawcta')}
   </div>
  </section>`

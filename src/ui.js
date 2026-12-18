@@ -40,7 +40,8 @@ const action=html=>'<div class="actions">'+html+'</div>';
 const note=(h,text='',tone='')=>`<div class="note ${tone}"><b>${h}</b>${text?'<div>'+text+'</div>':''}</div>`;
 const guide=(body,label='担当仲人・こはる')=>`<div class="guide">${pic({g:'f',face:699,planner:true},'small')}<div><b>${label}</b><p>${body}</p></div></div>`;
 const traits=p=>`<div class="traits">${[skills[p.skill],quirks[p.quirk]].map(([n,t],i)=>`<div>${badge(n,i?'rose':'aqua')}<p>${t}</p></div>`).join('')}</div>`;
-const stats=p=>`<div class="attributes">${[['年齢',p.age+'歳'],['年収',p.salary+'万円'],['身長',p.height+'cm']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
+const stats=p=>`<div class="attributes">${[['年齢',p.age+'歳'],['身長',p.height+'cm'],['年収',p.salary+'万円']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
+const aboutMe=p=>p.hobby?`<p class="about-me"><b>${esc(p.hobby[0])}</b>${esc(p.hobby[1])}</p>`:'';
 function toolbar(){
  const p=s.player;
  return `<div class="toolbar"><button data-a="self" class="myself" aria-label="自分のプロフィールを見る">${pic(p,'tiny')}<span class="myname">${p.name}</span>${rank(tier(s))}<span class="meter-mini"><i style="width:${100*(1-pointsToNext(s)/TIER_STEP)}%"></i></span></button>
@@ -56,13 +57,13 @@ function profile(){
  <div class="photo new"><span>相談所の写真</span>${pic(p,'portrait','happy')}${rank(s.photo,'lg')}</div>
  </div>
  ${s.photo>s.birth?'<div class="bonus">✦　'+RANK[s.birth]+' → '+RANK[s.photo]+'　ランクアップ！　✦</div>':''}<h2 class="center">${p.name} <small>${p.job}　／　婚活資金 ${cash(s.fund)}</small></h2>
- ${stats(p)}${traits(p)}
+ ${stats(p)}${aboutMe(p)}${traits(p)}
  </div>
  ${action(key('find',female(s)?'届いた申し込みを見る '+icon('next'):'お相手を選ぶ '+icon('next')))}
  <p class="caption">第一印象と会話で変動。最低 F 〜 最高 S。</p></div>`
 }
 function brief(c){
- return `<div class="name">${c.name} <small>${c.age}歳</small></div><div class="bio">${c.job}　${c.salary}万円・${c.height}cm</div>`
+ return `<div class="name">${c.name} <small>${c.age}歳</small></div><div class="bio profile-info"><span>${esc(c.job)}</span><span>${c.height}cm</span><span>年収${c.salary}万円</span></div>`
 }
 function listBoard(){
  const n=s.selected.length,min=minPicks(s),f=female(s);
@@ -70,7 +71,7 @@ function listBoard(){
  `<div class="directory">${s.people.map(c=>{
    let checked=s.selected.includes(c.id);
    return '<div class="cast-slot">'+btn('pick/'+c.id,`<div class="select-top">${badge(c.inbound?'お誘い':'紹介',c.inbound?'rose':'aqua')}<span class="boxcheck">${checked?icon('check'):''}</span></div>
-   <div class="flexcard">${pic(c,'medium')}<div>${brief(c)}<div class="bio blue">${styles[c.style][0]} ・ ${c.hobby[0]}</div></div></div>
+   <div class="flexcard">${pic(c,'medium')}<div>${brief(c)}<div class="bio blue"><span>${styles[c.style][0]}</span> <span>${c.hobby[0]}</span></div></div></div>
    <div class="quote-small">${c.hobby[1]}</div>`,'sheet candidate '+(checked?'chosen':''),false,'aria-pressed="'+checked+'"')+btn('zoom/'+c.id,icon('zoom'),'zoom',false,'aria-label="'+c.name+'さんの顔を拡大"')+'</div>'
  }).join('')}</div>
  <div class="dock"><div><strong>${n} <small> / 3人</small></strong><small>　7日経過</small></div>${key('meet',n<min?'あと'+(min-n)+'人選ぶ':'お見合いに進む '+icon('next'),'',n<min)}</div>`
@@ -348,7 +349,7 @@ const storageKey='konkatsu-reversal:1';
 function read(key){try{return JSON.parse(localStorage.getItem(storageKey+key))}catch{return null}}
 function storeLocal(k,v){try{localStorage.setItem(storageKey+k,JSON.stringify(v));return true}catch{return false}}
 function loadGame(){
- const v=read('run');return v?.v===1&&v.phase&&v.player&&v.phase!=='end'?v:null
+ const v=read('run');return v?.v===1&&v.phase&&v.player&&v.phase!=='end'?syncProfiles(v):null
 }
 function getLinks(){return read('links')||LINKS}
 let toastTimer=null,nsave=true;
@@ -365,10 +366,15 @@ function confirmBox(t,desc,yes,a){
  dialog(t,'<p>'+desc+'</p>'+action(key('close','やめる','white')+key(a,yes)))
 }
 function castBook(){
- const entry=cast=>`<h4>${castNames[cast]}</h4><p>${castData[cast][3]}</p>
-  <div class="castdemo">${face({cast},'neutral','before')}${face({cast},'happy','studio')}</div>`;
- return `<details class="castbook"><summary>主人公64人の初期ランクと撮影前後を見る</summary>
- <p>左がガチャの写真、右が相談所の写真です。初期ランクは左の一枚の表情や構図、光で決まります。同じ写真なら、年齢や年収が違っても初期ランクは同じです。</p>
+ const entry=cast=>{
+  const p=profileFor(cast);
+  return `<article><h4>${castNames[cast]}　<small>${p.age}歳</small></h4>
+   <div class="castdemo">${face({cast},'neutral','before')}${face({cast},'happy','studio')}</div>
+   <div class="bio profile-info"><span>${p.job}</span><span>${p.height}cm</span><span>年収${p.salary}万円</span></div>
+   <p>${castData[cast][3]}</p>${aboutMe(p)}</article>`
+ };
+ return `<details class="castbook"><summary>64人のプロフィールと撮影前後の写真を見る</summary>
+ <p>左が日常、右が相談所での一枚です。年齢・身長・職業・年収は、主人公でもお相手でも同じです。初期ランクは日常の一枚の表情や構図、光で決まります。</p>
  ${RANK.map((_,i)=>{
     const list=tierPools.f[i].concat(tierPools.m[i]);
     return `<details><summary>${rank(i)}　${rankDescriptions[i]}（${list.length}人）</summary>${list.map(entry).join('')}</details>`
@@ -376,10 +382,11 @@ function castBook(){
 }
 function showHelp(){
  const sample=(g,seed)=>key('sample/'+g+seed,(g==='f'?'女性・':'男性・')+initGame(seed,g).player.name,'compact '+(g==='f'?'pink':'cyan'));
+ const startFunds=g=>{const {player:p,fund}=initGame(7349,g);return p.name+'　年収'+p.salary+'万円・資金'+fund/10000+'万円'};
  dialog('遊び方',`<div class="help">
  <h3>180日以内に、二人で婚約しよう</h3>${guide('担当プランナーのこはるです。お見合いの日程を調整したり、デート中に「仲人に相談」でお返事のヒントをお伝えしたりします。')}<p>性別を選び、運命ガチャで主人公を決定。演出はスキップできます。相談所で身だしなみを整えて撮影すると、S未満なら通常10％、写真映えの特性があれば20％の確率で1ティア上がります。Fは最低、Sは最高。入会後の会話で何度でも変わります。</p>
  ${!s?`<details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>主人公と出会いを固定した再現用のガチャです。結果は会話と行動次第。通常プレイと同じルールです。</p>
-<div class="scenario"><b>最低条件からの逆転</b><p>初期 F → 撮影後 F　／　年収240万円・資金12万円</p>
+<div class="scenario"><b>Fランクからの逆転</b><p>初期 F → 撮影後 F<br>${startFunds('f')}<br>${startFunds('m')}</p>
 <div class="row">${sample('f',7349)}${sample('m',7349)}</div></div>
 <div class="scenario"><b>最高ティアを守れる？</b><p>初期 S → 撮影後 S　／　すれ違いが続くと転落も</p>
 <div class="row">${sample('f',4)}${sample('m',4)}</div></div></details>`:''}
@@ -441,6 +448,7 @@ function self(){
  let p=s.player;
  dialog('あなたのプロフィール',`<div class="introprofile">${pic(p,'large')}<div>${brief(p)}<div class="row">初期 ${rank(s.birth)} → 現在 ${rank(tier(s))}</div></div></div>
  <p><b>ガチャの写真</b>　${openingNote(s)}</p>
+ ${aboutMe(p)}
  ${traits(p)}
  <div class="wish">${tier(s)===MAX_TIER?'最高のSティアです。':'次のティアまであと'+pointsToNext(s)+'ポイント。'}<br>初期資金 ${cash(s.fund)}　累計支出 ${cash(s.spent)}</div>
  <p>毎月の活動費 ${cash(Math.round(p.salary/20)*1000)}　月会費 ¥10,000</p>

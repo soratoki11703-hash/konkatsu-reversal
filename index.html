@@ -73,7 +73,7 @@ button:active:not(:disabled){transform:translateY(3px)}
 @keyframes twinkle{0%,100%{transform:scale(.55);opacity:.5}50%{transform:scale(1);opacity:1}}
 @media(max-width:650px){
  .title-screen{padding:70px 12px 32px}
- .title-wrap{width:min(99vw,94vh);margin:2.4vh 0}
+ .title-wrap{width:min(100%,94vh);margin:2.4vh 0}
  .title-art{margin:0}
  .hero-pair{width:100%;gap:4.8vw;margin-top:6vh}
  .hero-bt{width:44vw}
@@ -185,6 +185,13 @@ body:not(.home) #stage{padding:0 18px 38px}
 .name{font-size:19px;font-weight:900}
 .name small{font-size:13px}
 .bio{font-size:13px;color:var(--muted);line-height:1.6}
+.profile-info{display:flex;gap:0 10px;flex-wrap:wrap}
+.profile-info span,.candidate .blue span{display:inline-block}
+.candidate .profile-info,.closeup .profile-info{justify-content:center}
+.candidate .profile-info span:first-child{width:100%;color:var(--ink);font-weight:800}
+.candidate .blue span+span{margin-left:4px}
+.about-me{margin:10px auto 14px;padding:10px 12px;border-radius:10px;background:#f2eafd;font-size:13px;color:#493758}
+.about-me b{display:block;font-size:12px;color:#6a4589;margin-bottom:2px}
 .candidate .bio{font-size:12px}
 .candidate .medium{width:76px}
 .bio.blue{font-size:12px;color:#685399}
@@ -772,8 +779,10 @@ body.home #scrim{display:block;background:linear-gradient(#49244329,transparent 
 @keyframes emote-blink{0%,37%,42%,100%{transform:scaleY(1)}39%{transform:scaleY(.1)}}
 @keyframes emote-pulse{50%{transform:scale(1.15) rotate(6deg)}}
 .castbook summary{cursor:pointer;padding:8px 0}
-.castbook .castdemo{margin:5px auto 14px}
-.castbook h4{font-size:15px;margin:10px 0 0}
+.castbook .castdemo{margin:6px auto 8px}
+.castbook h4{font-size:16px;margin:10px 0 0}
+.castbook article+article{border-top:1px dashed #bdadc1;margin-top:16px;padding-top:4px}
+.castbook .bio{margin-bottom:4px;font-weight:800;color:#58487a}
  
 .home .hero-bt .bust{border-color:#fff5d4;box-shadow:0 0 0 2px #e8b961,0 8px 22px #57244142}
 .star-tier{position:absolute;z-index:1;top:3%;left:3%;display:grid;place-items:center;width:21%;aspect-ratio:1;border:2px solid #fff9d2;border-radius:50%;background:linear-gradient(140deg,#ffc559,#fff9c3 42%,#f7b02e 78%,#ffc759);color:#783816;box-shadow:0 0 0 2px #be7e35,0 3px 8px #55254355,inset 0 0 0 2px #db9b44;font:italic 900 clamp(20px,3.7vh,32px)/1 Georgia,serif;text-shadow:0 1px white;pointer-events:none}
@@ -937,8 +946,9 @@ body.home #scrim{display:block;background:linear-gradient(#49244329,transparent 
 .fate-panel h1 small{font-size:.58em;margin-left:4px}
 .shot-note{font-size:clamp(12px,3.4vw,14px);text-wrap:balance;word-break:auto-phrase;line-height:1.45;color:#694a64;margin:3px auto 5px}
 .fate-panel p{font-size:clamp(12px,3.5vw,14px);color:var(--shade);font-weight:800;margin:2px auto 9px}
-.fate-stats{display:grid;grid-template-columns:repeat(3,1fr) 1.25fr;margin:10px auto 15px;color:#765972;font-size:12px;border-top:1px solid #d4b2bf80;padding-top:9px}
-.fate-stats div+div{border-left:1px solid #d4b2bf80}
+.fate-stats{display:grid;grid-template-columns:repeat(3,1fr);row-gap:4px;margin:9px auto 13px;color:#765972;font-size:12px;border-top:1px solid #d4b2bf80;padding-top:6px}
+.fate-job{grid-column:1/-1;display:flex;align-items:baseline;justify-content:center;gap:10px}
+.fate-stats div:nth-child(n+3){border-left:1px solid #d4b2bf80}
 .fate-stats b{display:block;font-size:clamp(12px,3.75vw,16px);color:#462641;font-variant-numeric:tabular-nums}
 .fate-panel .drawcta{width:100%;border-radius:32px;background:linear-gradient(#ff86a7,#fa5681);color:white;text-shadow:0 1px 2px #9d244b;border:2px solid #ad365b;box-shadow:0 4px #a3375a,inset 0 2px #ffbad1}
 .stardust{position:absolute;inset:-12%;pointer-events:none}
@@ -1182,7 +1192,74 @@ const castData=[
  ['M31','ミンジュン','S','青い光の中で白い衣装が輝く、ステージの決めカット。'],
  ['M32','慧','C','犬にそっと顔を寄せる、穏やかな日常の一枚。']
 ];
-const jobs='書店員 営業職 編集者 公務員 薬剤師 建築士 看護師 エンジニア 研究職 調理師 教員 デザイナー 税理士 理学療法士 広報 美容師 保育士 販売職 動画編集者 事務職'.split(' ');
+// Fictional biographies keyed by the artwork, independent of the photo rank.
+// [age, height in cm, occupation, annual income in 万円, hobby, introduction]
+const castProfiles={
+ F01:[30,157,'洋菓子店販売員',350,'喫茶店巡り','ショートケーキのいちごは、最初に食べる派です。'],
+ F02:[35,163,'書籍編集者',560,'読書','休日は眼鏡のままソファで、つい一冊読み切ってしまいます。'],
+ F03:[33,169,'アパレル広報',570,'街歩き','新しいお店を探しながら、よく一駅分歩きます。'],
+ F04:[31,172,'陸上コーチ',470,'朝ラン','朝の公園を一周して、焼きたてのパンを買って帰ります。'],
+ F05:[25,155,'旅行会社勤務',350,'遊園地巡り','観覧車がてっぺんに着くと、毎回自撮りしちゃいます。'],
+ F06:[38,161,'訪問看護師',530,'ドラマ鑑賞','休日前の夜はソファを独り占め。続きが気になって夜更かしします。'],
+ F07:[39,168,'レストラン支配人',680,'ワイン','家で作る料理にぴったりの一本を探すのが楽しみです。'],
+ F08:[26,152,'保育士',370,'ぬいぐるみ作り','お気に入りのくまに、季節ごとに新しい服を縫っています。'],
+ F09:[43,162,'人事課長',710,'温泉旅行','通勤電車で次の湯めぐりを計画して、たまに寝過ごします。'],
+ F10:[28,156,'歯科助手',360,'パン屋巡り','朝は少し苦手。焼きたてのクロワッサンのためなら早起きできます。'],
+ F11:[32,167,'ラジオ番組制作',480,'音楽鑑賞','帰り道の景色に合わせて、聴く曲を選んでいます。'],
+ F12:[28,158,'Webデザイナー',430,'ゲーム','協力プレイが好きです。謎解きは二人でじっくり考えたいな。'],
+ F13:[29,165,'理学療法士',430,'ボルダリング','何度も落ちた壁を登れた日は、必ず仲間とハイタッチします。'],
+ F14:[37,168,'宝飾デザイナー',660,'アンティーク巡り','小さなピアスひとつにも、作った人の工夫を感じます。'],
+ F15:[42,158,'和菓子店店主',510,'茶道','季節の和菓子に合わせて、お茶碗を選ぶ時間も好きです。'],
+ F16:[34,164,'陶芸家',400,'器集め','自分で焼いた器より、旅先で出会った作家さんの器が多いかも。'],
+ F17:[35,163,'物流センター主任',460,'模様替え','棚にぴったり収まる箱を見つけると、小さくガッツポーズします。'],
+ F18:[27,154,'野菜農家',340,'保存食作り','採れたての大根で作るゆず漬けが、うちの冬の定番です。'],
+ F19:[30,170,'映像クリエイター',510,'スケートボード','海沿いを滑る友達を撮ったり、自分が滑ったりしています。'],
+ F20:[30,159,'ホテルフロント',380,'カラオケ','歌うのも好きだけど、人の曲でタンバリンを鳴らすのも得意です。'],
+ F21:[26,161,'アイドル歌手',520,'衣装作り','ステージで使う髪飾りを自分で作ることもあります。'],
+ F22:[38,165,'美術講師',500,'風景画','山へ絵を描きに行くと、お昼を食べるのも忘れてしまいます。'],
+ F23:[36,160,'サックス奏者',490,'ジャズ喫茶巡り','ライブのない日は客席で、好きな演奏に浸っています。'],
+ F24:[28,167,'家具職人',380,'木工','余った木の端っこで、友達に小さなスプーンを作りました。'],
+ F25:[52,164,'バイオリン講師',610,'室内楽','教え子たちと久しぶりに同じ舞台に立てたのが、今年の一番です。'],
+ F26:[30,169,'ボクシングコーチ',440,'スポーツ観戦','応援に夢中になると、客席でもつい体が動きます。'],
+ F27:[34,163,'ピアノ講師',450,'楽譜集め','映画を観た帰りに、挿入曲の楽譜を探すのがお決まりです。'],
+ F28:[44,157,'和食器バイヤー',550,'骨董市巡り','市で器を手に取ると、何を盛ろうか考えてしまいます。'],
+ F29:[32,170,'旅行雑誌編集者',490,'サーフィン','海に出た日の朝ごはんは、近くの港で食べるのが楽しみです。'],
+ F30:[26,154,'動物看護師',340,'猫の写真','うちの猫たち、カメラを構えた途端にこっちに寄ってくるんです。'],
+ F31:[25,164,'歌手・ダンサー',440,'ダンス','振り付けを覚えるときは、キッチンでも足だけ踊っています。'],
+ F32:[37,162,'装花プランナー',470,'押し花','花束から一輪だけ残して、手帳に挟んでいます。'],
+ M01:[33,171,'食品メーカー営業',520,'ラーメン巡り','出張のたびに、地元の人におすすめの一杯を聞いています。'],
+ M02:[32,183,'パーソナルトレーナー',570,'筋トレ','ジム仲間と、鶏肉をおいしく食べるレシピを交換しています。'],
+ M03:[27,173,'グラフィックデザイナー',420,'純喫茶巡り','喫茶店に入ると、メニューの文字やカップにも見入ってしまいます。'],
+ M04:[28,175,'アプリエンジニア',520,'対戦ゲーム','金曜の夜は昔からの友達と、通話をつないで遊んでいます。'],
+ M05:[31,180,'市役所職員',490,'草野球','日曜は草野球。試合のあとのみんなとの昼ごはんも大好きです。'],
+ M06:[53,169,'経理部長',820,'新聞と読書','日曜の朝はコーヒーをいれて、新聞の書評欄から読みます。'],
+ M07:[38,182,'自動車設計技師',730,'ツーリング','バイクで夕日を見に行くなら、海へ続く峠道がお気に入りです。'],
+ M08:[26,168,'書店員',330,'古本屋巡り','休日も本屋にいます。昔の旅の本を集めているんです。'],
+ M09:[51,172,'青果店店主',590,'食べ歩き','店じまいの後に行く小料理屋で、旬の野菜の食べ方を教わります。'],
+ M10:[29,179,'消防士',510,'ウエイトトレーニング','休みの日はジムへ。帰りに銭湯でのんびりするのがご褒美です。'],
+ M11:[36,176,'システムエンジニア',680,'ミステリー小説','続きが気になって夜更かししがちです。今度こそ犯人を当てたい。'],
+ M12:[31,175,'小学校教員',500,'犬と散歩','愛犬の散歩コースで、毎年いちばん早く咲く桜を知っています。'],
+ M13:[35,173,'婚礼司会者',550,'落語','人前で話す仕事ですが、寄席ではひたすら笑っている側です。'],
+ M14:[41,181,'土木技師',690,'登山','山頂でお湯を沸かして飲むコーヒーが格別です。'],
+ M15:[34,177,'美術館学芸員',490,'展覧会巡り','お気に入りの絵に会いに、同じ展覧会に何度も足を運びます。'],
+ M16:[34,174,'住宅設備営業',540,'海釣り','釣り糸が絡まるのはご愛嬌。釣れた魚は自分でさばきます。'],
+ M17:[32,170,'パン職人',410,'パン作り','新しい生地を試す日は、窯を開ける瞬間が待ち遠しいです。'],
+ M18:[28,177,'バンドボーカル',460,'作詞','帰りの電車で浮かんだ歌詞を、スマホに書き留めています。'],
+ M19:[43,178,'靴修理店店主',570,'靴磨き','履き込んだ革靴が、手入れでまた艶を取り戻すのが好きです。'],
+ M20:[25,166,'図書館司書',340,'布小物作り','晴れた日に洗った生地で、本のカバーを縫っています。'],
+ M21:[29,181,'歌手・振付師',650,'振り付け','好きな曲に自分で振りをつけて、仲間と踊るのが楽しいです。'],
+ M22:[44,171,'施設管理技術員',480,'日帰り温泉','夜勤明けにひと眠りして、空いている時間に温泉へ行くのが楽しみです。'],
+ M23:[27,184,'水泳コーチ',390,'水泳','教室の後に自分でも泳ぎます。水の中は静かで落ち着くんです。'],
+ M24:[39,182,'商社の営業課長',860,'鉄道旅','出張では時計ばかり見ているので、休日は各駅停車でのんびり。'],
+ M25:[38,176,'二輪整備士',510,'自転車整備','古い自転車を一台直して、近所の坂道で試し乗りしています。'],
+ M26:[40,178,'生花店店主',530,'ハーブ栽培','店先で育てているミントを摘んで、休憩時間にお茶にします。'],
+ M27:[31,174,'映像編集者',460,'コメディ映画','家で毛布にくるまって、声を出して笑える映画をよく観ます。'],
+ M28:[37,177,'鉄板焼き店店主',560,'地元のお祭り','夏祭りの屋台は毎年焼きそば担当。つい大盛りにしちゃいます。'],
+ M29:[28,172,'フォトグラファー',410,'花の写真','朝の光がきれいな時間に、カメラを持ってバラ園へ行きます。'],
+ M30:[48,179,'レストラン料理長',760,'スパイス集め','旅先の市場で見つけた香辛料を、まずは家の料理で試します。'],
+ M31:[27,180,'ミュージカル俳優',550,'ダンス','本番前の舞台袖でも、音が聞こえると自然にリズムを取っています。'],
+ M32:[33,173,'トリマー',400,'犬とお出かけ','犬と一緒に入れるテラス席を、少しずつ開拓しています。']
+};
 const skills=[
  ['聞き上手','共感が届くと、信頼がさらに2上がる。'],
  ['段取り上手','提案が届くと、好意と信頼がさらに1ずつ上がる。'],
@@ -1220,20 +1297,6 @@ const ntraits=[
  ['負けず嫌い','心が通った直後のすれ違いに敏感。'],
  ['照れ屋','序盤は甘い言葉で戸惑うことも。'],
  ['スロースターター','3回目以降のデートで心を開きやすい。']
-];
-const passions=[
- ['喫茶店巡り','お店のマッチ箱をつい集めてしまいます。'],
- ['登山','山頂で飲むコーヒーが一番好きです。'],
- ['映画','エンドロールが終わるまで席にいる派です。'],
- ['本屋巡り','休日は地図を持たずに古本屋へ。'],
- ['料理','餃子の皮から作るのにハマっています。'],
- ['美術館','一枚の絵をずっと見ていられます。'],
- ['音楽','好きな曲は、帰り道に何度もリピートします。'],
- ['ランニング','朝の川沿いを走るのが日課です。'],
- ['パン作り','土曜はパンの焼ける香りで起きたいです。'],
- ['鉄道旅','普通列車で知らない駅に降りるのが好きです。'],
- ['ガーデニング','ベランダで小さな菜園を育てています。'],
- ['写真','夕暮れの街をフィルムで撮っています。']
 ];
 const venues=[
  ['川沿いを散歩',0,'風に揺れる並木の下で'],
@@ -1534,6 +1597,21 @@ const visibleWish=(c,i)=>memories[i][3][c.mem[i]];
 const castIds=castData.map(row=>row[0]);
 const castNames=castData.map(row=>row[1]);
 const castRanks=castData.map(row=>RANK.indexOf(row[2]));
+function profileFor(cast){
+ const [age,height,job,salary,hobby,intro]=castProfiles[castIds[cast]];
+ return {age,height,job,salary,hobby:[hobby,intro]}
+}
+// Old saves keep the exact people, progress, photo ranks and earned funds.
+// A portrait from before the catalogue has no ID, so leave that person alone.
+function syncProfiles(run){
+ for(const person of [run.player,...(run.people||[])]){
+  if(Number.isInteger(person.cast)&&castIds[person.cast])Object.assign(person,profileFor(person.cast))
+ }
+ return run
+}
+// These draws used to choose age, job, height and income. Preserve the random
+// stream for traits, photo bonuses, matching, questions and the fixed routes.
+function skipOldRolls(rng,count){for(let i=0;i<count;i++)rng()}
 const pools={m:[],f:[]},tierPools={m:RANK.map(()=>[]),f:RANK.map(()=>[])};
 castIds.forEach((id,i)=>{
  const g=id[0].toLowerCase();
@@ -1542,11 +1620,13 @@ castIds.forEach((id,i)=>{
 });
 // Keep the original tier odds and random stream for salary, skills, and fixed routes.
 const drawSlots=[0,0,1,1,2,2,2,3,3,3,4,4,4,5,5,6,6];
-function initGame(seed,g,challenge=false){
+function initGame(seed,g,challenge=false,prior=null){
  const rng=prng(seed),pool=tierPools[g][challenge?0:pick(rng,drawSlots)];
  const cast=pick(rng,pool),birth=castRanks[cast],photo=birth;
- const player={g,cast,name:castNames[cast],face:int(rng,1,990000),age:int(rng,25,42),job:pick(rng,jobs),
- height:g==='f'?int(rng,149,177):int(rng,159,191),salary:10*int(rng,24,47+6*birth),skill:int(rng,0,7),quirk:int(rng,0,7)};
+ const face=int(rng,1,990000);
+ skipOldRolls(rng,4);
+ let player={g,cast,name:castNames[cast],face,...profileFor(cast),skill:int(rng,0,7),quirk:int(rng,0,7)};
+ if(prior?.birth===birth)player={...prior.player};
  rng(); // Former photo roll. The actual studio bonus is resolved in shoot().
  let fund=10000*Math.round(player.salary*int(rng,5,13)*.01);
  let s={v:1,seed,challenge,player,birth,photo,score:photo*TIER_STEP+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
@@ -1559,10 +1639,7 @@ function initGame(seed,g,challenge=false){
 }
 function replayGame(s,opposite){
  const g=opposite?(female(s)?'m':'f'):s.player.g;
- const game=initGame(s.seed,g,s.challenge);
- // A pre-catalogue save can have any portrait. Preserve its exact same-life replay.
- if(!opposite&&s.birth===game.birth)game.player={...s.player};
- return game
+ return initGame(s.seed,g,s.challenge,opposite?null:s)
 }
 function shoot(s){
  if(s.phase!=='drawn')return;
@@ -1593,7 +1670,8 @@ function board(s){
  let rng=prng(s.seed+7919*(++s.wave)),g=female(s)?'m':'f',n=female(s)?cap(1+tier(s)+int(rng,0,2),1,8):0;
  s.incoming=n;s.people=[];s.selected=[];s.want=[];s.meet=[];s.focus=-1;
  const deck=shuffle(prng(s.seed+715),pools[g]);
- const qty=Math.max(6,n+2),hobbies=shuffle(rng,passions);
+ const qty=Math.max(6,n+2);
+ skipOldRolls(rng,11); // The retired twelve-entry hobby shuffle.
  // A wave reserves ten IDs, but only the profiles actually shown consume the deck.
  const offset=s.introduced??(s.wave-1)*10;
  s.introduced=offset+qty;
@@ -1602,8 +1680,10 @@ function board(s){
    const pref=int(rng,0,styles.length-1),fit=int(rng,0,3);
    rng(); // Former independent rank roll. Keep subsequent partner attributes reproducible.
    const cast=deck[(offset+i)%deck.length],rank=castRanks[cast];
-   const c={id,seed,cast,name:castNames[cast],face:int(rng,1,999999),g,age:int(rng,25,42),salary:10*int(rng,27,80+5*rank),height:g==='f'?int(rng,150,176):int(rng,160,189),
-    job:pick(rng,jobs),hobby:hobbies[i],rank,style:pref,trait:int(rng,0,ntraits.length-1),favorite:int(rng,0,3),wish:int(rng,0,4),
+   const face=int(rng,1,999999);
+   skipOldRolls(rng,4);
+   const c={id,seed,cast,name:castNames[cast],face,g,...profileFor(cast),
+    rank,style:pref,trait:int(rng,0,ntraits.length-1),favorite:int(rng,0,3),wish:int(rng,0,4),
     ...dealMemories(rng,seed),inbound:i<n,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
     intro:pick(rng,['お茶を飲むのも忘れて、趣味の話で盛り上がりました。','帰り際、緊張がほどけてやっと笑顔が見えました。','お互いの仕事の話をしているうちに、あっという間に一時間。','言葉の間が心地よく、飾らずに過ごせました。','休日の話から、意外な共通点が見つかりました。','たまに会話が止まっても、丁寧に言葉を選んでくれました。']),
     status:'new',dates:0,exclusive:0,heart:12+fit*2+tier(s)+(s.player.quirk===6?4:0),trust:int(rng,13,21),guard:int(rng,13,26),last:0,
@@ -2298,7 +2378,9 @@ function drawn(){
    <h1>${esc(p.name)}<small>さん</small></h1>
    <div class="shot-note">${openingNote(s)}</div>
    <p>${reveals[level].message}</p>
-   <div class="fate-stats">${[['年齢',p.age+'歳'],['年収',p.salary+'万円'],['身長',p.height+'cm'],['職業',p.job]].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('')}</div>
+   <div class="fate-stats"><div class="fate-job">職業<b>${esc(p.job)}</b></div>
+    <div>年齢<b>${p.age}歳</b></div><div>身長<b>${p.height}cm</b></div><div>年収<b>${p.salary}万円</b></div>
+   </div>
    ${key('welcome','相談所へ行く '+icon('next'),'pink drawcta')}
   </div>
  </section>`
@@ -2716,7 +2798,8 @@ const action=html=>'<div class="actions">'+html+'</div>';
 const note=(h,text='',tone='')=>`<div class="note ${tone}"><b>${h}</b>${text?'<div>'+text+'</div>':''}</div>`;
 const guide=(body,label='担当仲人・こはる')=>`<div class="guide">${pic({g:'f',face:699,planner:true},'small')}<div><b>${label}</b><p>${body}</p></div></div>`;
 const traits=p=>`<div class="traits">${[skills[p.skill],quirks[p.quirk]].map(([n,t],i)=>`<div>${badge(n,i?'rose':'aqua')}<p>${t}</p></div>`).join('')}</div>`;
-const stats=p=>`<div class="attributes">${[['年齢',p.age+'歳'],['年収',p.salary+'万円'],['身長',p.height+'cm']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
+const stats=p=>`<div class="attributes">${[['年齢',p.age+'歳'],['身長',p.height+'cm'],['年収',p.salary+'万円']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
+const aboutMe=p=>p.hobby?`<p class="about-me"><b>${esc(p.hobby[0])}</b>${esc(p.hobby[1])}</p>`:'';
 function toolbar(){
  const p=s.player;
  return `<div class="toolbar"><button data-a="self" class="myself" aria-label="自分のプロフィールを見る">${pic(p,'tiny')}<span class="myname">${p.name}</span>${rank(tier(s))}<span class="meter-mini"><i style="width:${100*(1-pointsToNext(s)/TIER_STEP)}%"></i></span></button>
@@ -2732,13 +2815,13 @@ function profile(){
  <div class="photo new"><span>相談所の写真</span>${pic(p,'portrait','happy')}${rank(s.photo,'lg')}</div>
  </div>
  ${s.photo>s.birth?'<div class="bonus">✦　'+RANK[s.birth]+' → '+RANK[s.photo]+'　ランクアップ！　✦</div>':''}<h2 class="center">${p.name} <small>${p.job}　／　婚活資金 ${cash(s.fund)}</small></h2>
- ${stats(p)}${traits(p)}
+ ${stats(p)}${aboutMe(p)}${traits(p)}
  </div>
  ${action(key('find',female(s)?'届いた申し込みを見る '+icon('next'):'お相手を選ぶ '+icon('next')))}
  <p class="caption">第一印象と会話で変動。最低 F 〜 最高 S。</p></div>`
 }
 function brief(c){
- return `<div class="name">${c.name} <small>${c.age}歳</small></div><div class="bio">${c.job}　${c.salary}万円・${c.height}cm</div>`
+ return `<div class="name">${c.name} <small>${c.age}歳</small></div><div class="bio profile-info"><span>${esc(c.job)}</span><span>${c.height}cm</span><span>年収${c.salary}万円</span></div>`
 }
 function listBoard(){
  const n=s.selected.length,min=minPicks(s),f=female(s);
@@ -2746,7 +2829,7 @@ function listBoard(){
  `<div class="directory">${s.people.map(c=>{
    let checked=s.selected.includes(c.id);
    return '<div class="cast-slot">'+btn('pick/'+c.id,`<div class="select-top">${badge(c.inbound?'お誘い':'紹介',c.inbound?'rose':'aqua')}<span class="boxcheck">${checked?icon('check'):''}</span></div>
-   <div class="flexcard">${pic(c,'medium')}<div>${brief(c)}<div class="bio blue">${styles[c.style][0]} ・ ${c.hobby[0]}</div></div></div>
+   <div class="flexcard">${pic(c,'medium')}<div>${brief(c)}<div class="bio blue"><span>${styles[c.style][0]}</span> <span>${c.hobby[0]}</span></div></div></div>
    <div class="quote-small">${c.hobby[1]}</div>`,'sheet candidate '+(checked?'chosen':''),false,'aria-pressed="'+checked+'"')+btn('zoom/'+c.id,icon('zoom'),'zoom',false,'aria-label="'+c.name+'さんの顔を拡大"')+'</div>'
  }).join('')}</div>
  <div class="dock"><div><strong>${n} <small> / 3人</small></strong><small>　7日経過</small></div>${key('meet',n<min?'あと'+(min-n)+'人選ぶ':'お見合いに進む '+icon('next'),'',n<min)}</div>`
@@ -3024,7 +3107,7 @@ const storageKey='konkatsu-reversal:1';
 function read(key){try{return JSON.parse(localStorage.getItem(storageKey+key))}catch{return null}}
 function storeLocal(k,v){try{localStorage.setItem(storageKey+k,JSON.stringify(v));return true}catch{return false}}
 function loadGame(){
- const v=read('run');return v?.v===1&&v.phase&&v.player&&v.phase!=='end'?v:null
+ const v=read('run');return v?.v===1&&v.phase&&v.player&&v.phase!=='end'?syncProfiles(v):null
 }
 function getLinks(){return read('links')||LINKS}
 let toastTimer=null,nsave=true;
@@ -3041,10 +3124,15 @@ function confirmBox(t,desc,yes,a){
  dialog(t,'<p>'+desc+'</p>'+action(key('close','やめる','white')+key(a,yes)))
 }
 function castBook(){
- const entry=cast=>`<h4>${castNames[cast]}</h4><p>${castData[cast][3]}</p>
-  <div class="castdemo">${face({cast},'neutral','before')}${face({cast},'happy','studio')}</div>`;
- return `<details class="castbook"><summary>主人公64人の初期ランクと撮影前後を見る</summary>
- <p>左がガチャの写真、右が相談所の写真です。初期ランクは左の一枚の表情や構図、光で決まります。同じ写真なら、年齢や年収が違っても初期ランクは同じです。</p>
+ const entry=cast=>{
+  const p=profileFor(cast);
+  return `<article><h4>${castNames[cast]}　<small>${p.age}歳</small></h4>
+   <div class="castdemo">${face({cast},'neutral','before')}${face({cast},'happy','studio')}</div>
+   <div class="bio profile-info"><span>${p.job}</span><span>${p.height}cm</span><span>年収${p.salary}万円</span></div>
+   <p>${castData[cast][3]}</p>${aboutMe(p)}</article>`
+ };
+ return `<details class="castbook"><summary>64人のプロフィールと撮影前後の写真を見る</summary>
+ <p>左が日常、右が相談所での一枚です。年齢・身長・職業・年収は、主人公でもお相手でも同じです。初期ランクは日常の一枚の表情や構図、光で決まります。</p>
  ${RANK.map((_,i)=>{
     const list=tierPools.f[i].concat(tierPools.m[i]);
     return `<details><summary>${rank(i)}　${rankDescriptions[i]}（${list.length}人）</summary>${list.map(entry).join('')}</details>`
@@ -3052,10 +3140,11 @@ function castBook(){
 }
 function showHelp(){
  const sample=(g,seed)=>key('sample/'+g+seed,(g==='f'?'女性・':'男性・')+initGame(seed,g).player.name,'compact '+(g==='f'?'pink':'cyan'));
+ const startFunds=g=>{const {player:p,fund}=initGame(7349,g);return p.name+'　年収'+p.salary+'万円・資金'+fund/10000+'万円'};
  dialog('遊び方',`<div class="help">
  <h3>180日以内に、二人で婚約しよう</h3>${guide('担当プランナーのこはるです。お見合いの日程を調整したり、デート中に「仲人に相談」でお返事のヒントをお伝えしたりします。')}<p>性別を選び、運命ガチャで主人公を決定。演出はスキップできます。相談所で身だしなみを整えて撮影すると、S未満なら通常10％、写真映えの特性があれば20％の確率で1ティア上がります。Fは最低、Sは最高。入会後の会話で何度でも変わります。</p>
  ${!s?`<details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>主人公と出会いを固定した再現用のガチャです。結果は会話と行動次第。通常プレイと同じルールです。</p>
-<div class="scenario"><b>最低条件からの逆転</b><p>初期 F → 撮影後 F　／　年収240万円・資金12万円</p>
+<div class="scenario"><b>Fランクからの逆転</b><p>初期 F → 撮影後 F<br>${startFunds('f')}<br>${startFunds('m')}</p>
 <div class="row">${sample('f',7349)}${sample('m',7349)}</div></div>
 <div class="scenario"><b>最高ティアを守れる？</b><p>初期 S → 撮影後 S　／　すれ違いが続くと転落も</p>
 <div class="row">${sample('f',4)}${sample('m',4)}</div></div></details>`:''}
@@ -3117,6 +3206,7 @@ function self(){
  let p=s.player;
  dialog('あなたのプロフィール',`<div class="introprofile">${pic(p,'large')}<div>${brief(p)}<div class="row">初期 ${rank(s.birth)} → 現在 ${rank(tier(s))}</div></div></div>
  <p><b>ガチャの写真</b>　${openingNote(s)}</p>
+ ${aboutMe(p)}
  ${traits(p)}
  <div class="wish">${tier(s)===MAX_TIER?'最高のSティアです。':'次のティアまであと'+pointsToNext(s)+'ポイント。'}<br>初期資金 ${cash(s.fund)}　累計支出 ${cash(s.spent)}</div>
  <p>毎月の活動費 ${cash(Math.round(p.salary/20)*1000)}　月会費 ¥10,000</p>

@@ -24,6 +24,17 @@ function tests() {
   const men = ids('M');
   assert.deepEqual(castIds, [...men.slice(0, 2), ...ids('F'), ...men.slice(2)]);
   assert.equal(new Set(castNames).size, 64);
+  assert.deepEqual(Object.keys(castProfiles).sort(), [...castIds].sort());
+  function checkProfile(person) {
+    const id = castIds[person.cast];
+    assert.equal(person.name, castNames[person.cast]);
+    assert.deepEqual([person.age, person.height, person.job, person.salary, ...person.hobby], castProfiles[id], id);
+  }
+  for (const [id, row] of Object.entries(castProfiles)) {
+    const [age, height, job, salary, hobby, intro] = row;
+    assert.ok(Number.isInteger(age) && age >= 20 && height > 0 && salary > 0, id);
+    assert.ok(job && hobby && intro, id);
+  }
   for (const [id, name, rank, caption] of castData) {
     assert.ok(name && RANK.includes(rank) && caption.trim(), id);
   }
@@ -39,6 +50,7 @@ function tests() {
     const [id, name, rank] = castData[s.player.cast];
     assert.equal(id[0].toLowerCase(), g);
     assert.equal(s.player.name, name);
+    checkProfile(s.player);
     assert.equal(RANK[s.birth], rank, id);
     assert.equal(s.birth, pick(prng(seed), originalSlots), '抽選順が変化 seed ' + seed);
     seenCards.add(id);
@@ -52,6 +64,31 @@ function tests() {
   weights.forEach((weight, i) => assert.ok(Math.abs(counts[i] / draws - weight / 17) < .01, RANK[i]));
   [0.1, 0.2].forEach((rate, i) => assert.ok(Math.abs(promoted[i] / eligible[i] - rate) < .02, '撮影 ' + rate));
   assert.equal(seenCards.size, 64);
+  const partners = new Set();
+  for (const g of ['m','f']) {
+    const s = enroll(7349, g);
+    assert.deepEqual([s.player.salary, s.fund], g === 'm' ? [480, 240000] : [360, 180000]);
+    for(let i=0; i<6; i++) {
+      board(s);
+      for(const c of s.people) {
+        checkProfile(c);
+        partners.add(castIds[c.cast]);
+      }
+    }
+    // Upgrading a saved roster must not reroll identity, progress or balances.
+    const old = JSON.parse(JSON.stringify(s));
+    for(const p of [old.player, ...old.people]) {
+      Object.assign(p, {age:27, height:177, job:'旧職業', salary:240, hobby:['昔','旧データ']});
+    }
+    delete old.player.hobby;
+    assert.deepEqual(syncProfiles(old), s);
+    assert.deepEqual(syncProfiles(old), s);
+    checkProfile(replayGame(old, false).player);
+  }
+  assert.equal(partners.size, 64);
+  const anonymous = {player:{age:31, salary:370}, people:[{name:'旧版',height:170}]};
+  const untouched = JSON.parse(JSON.stringify(anonymous));
+  assert.deepEqual(syncProfiles(anonymous), untouched);
   for (const g of ['f', 'm']) {
     const cards = castData.filter(([id]) => id[0].toLowerCase() === g);
     assert.deepEqual(RANK.map(r => cards.filter(row => row[2] === r).length), [4, 4, 5, 6, 5, 4, 4]);

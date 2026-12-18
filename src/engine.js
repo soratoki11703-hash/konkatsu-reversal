@@ -23,6 +23,21 @@ const visibleWish=(c,i)=>memories[i][3][c.mem[i]];
 const castIds=castData.map(row=>row[0]);
 const castNames=castData.map(row=>row[1]);
 const castRanks=castData.map(row=>RANK.indexOf(row[2]));
+function profileFor(cast){
+ const [age,height,job,salary,hobby,intro]=castProfiles[castIds[cast]];
+ return {age,height,job,salary,hobby:[hobby,intro]}
+}
+// Old saves keep the exact people, progress, photo ranks and earned funds.
+// A portrait from before the catalogue has no ID, so leave that person alone.
+function syncProfiles(run){
+ for(const person of [run.player,...(run.people||[])]){
+  if(Number.isInteger(person.cast)&&castIds[person.cast])Object.assign(person,profileFor(person.cast))
+ }
+ return run
+}
+// These draws used to choose age, job, height and income. Preserve the random
+// stream for traits, photo bonuses, matching, questions and the fixed routes.
+function skipOldRolls(rng,count){for(let i=0;i<count;i++)rng()}
 const pools={m:[],f:[]},tierPools={m:RANK.map(()=>[]),f:RANK.map(()=>[])};
 castIds.forEach((id,i)=>{
  const g=id[0].toLowerCase();
@@ -31,11 +46,13 @@ castIds.forEach((id,i)=>{
 });
 // Keep the original tier odds and random stream for salary, skills, and fixed routes.
 const drawSlots=[0,0,1,1,2,2,2,3,3,3,4,4,4,5,5,6,6];
-function initGame(seed,g,challenge=false){
+function initGame(seed,g,challenge=false,prior=null){
  const rng=prng(seed),pool=tierPools[g][challenge?0:pick(rng,drawSlots)];
  const cast=pick(rng,pool),birth=castRanks[cast],photo=birth;
- const player={g,cast,name:castNames[cast],face:int(rng,1,990000),age:int(rng,25,42),job:pick(rng,jobs),
- height:g==='f'?int(rng,149,177):int(rng,159,191),salary:10*int(rng,24,47+6*birth),skill:int(rng,0,7),quirk:int(rng,0,7)};
+ const face=int(rng,1,990000);
+ skipOldRolls(rng,4);
+ let player={g,cast,name:castNames[cast],face,...profileFor(cast),skill:int(rng,0,7),quirk:int(rng,0,7)};
+ if(prior?.birth===birth)player={...prior.player};
  rng(); // Former photo roll. The actual studio bonus is resolved in shoot().
  let fund=10000*Math.round(player.salary*int(rng,5,13)*.01);
  let s={v:1,seed,challenge,player,birth,photo,score:photo*TIER_STEP+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
@@ -48,10 +65,7 @@ function initGame(seed,g,challenge=false){
 }
 function replayGame(s,opposite){
  const g=opposite?(female(s)?'m':'f'):s.player.g;
- const game=initGame(s.seed,g,s.challenge);
- // A pre-catalogue save can have any portrait. Preserve its exact same-life replay.
- if(!opposite&&s.birth===game.birth)game.player={...s.player};
- return game
+ return initGame(s.seed,g,s.challenge,opposite?null:s)
 }
 function shoot(s){
  if(s.phase!=='drawn')return;
@@ -82,7 +96,8 @@ function board(s){
  let rng=prng(s.seed+7919*(++s.wave)),g=female(s)?'m':'f',n=female(s)?cap(1+tier(s)+int(rng,0,2),1,8):0;
  s.incoming=n;s.people=[];s.selected=[];s.want=[];s.meet=[];s.focus=-1;
  const deck=shuffle(prng(s.seed+715),pools[g]);
- const qty=Math.max(6,n+2),hobbies=shuffle(rng,passions);
+ const qty=Math.max(6,n+2);
+ skipOldRolls(rng,11); // The retired twelve-entry hobby shuffle.
  // A wave reserves ten IDs, but only the profiles actually shown consume the deck.
  const offset=s.introduced??(s.wave-1)*10;
  s.introduced=offset+qty;
@@ -91,8 +106,10 @@ function board(s){
    const pref=int(rng,0,styles.length-1),fit=int(rng,0,3);
    rng(); // Former independent rank roll. Keep subsequent partner attributes reproducible.
    const cast=deck[(offset+i)%deck.length],rank=castRanks[cast];
-   const c={id,seed,cast,name:castNames[cast],face:int(rng,1,999999),g,age:int(rng,25,42),salary:10*int(rng,27,80+5*rank),height:g==='f'?int(rng,150,176):int(rng,160,189),
-    job:pick(rng,jobs),hobby:hobbies[i],rank,style:pref,trait:int(rng,0,ntraits.length-1),favorite:int(rng,0,3),wish:int(rng,0,4),
+   const face=int(rng,1,999999);
+   skipOldRolls(rng,4);
+   const c={id,seed,cast,name:castNames[cast],face,g,...profileFor(cast),
+    rank,style:pref,trait:int(rng,0,ntraits.length-1),favorite:int(rng,0,3),wish:int(rng,0,4),
     ...dealMemories(rng,seed),inbound:i<n,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
     intro:pick(rng,['お茶を飲むのも忘れて、趣味の話で盛り上がりました。','帰り際、緊張がほどけてやっと笑顔が見えました。','お互いの仕事の話をしているうちに、あっという間に一時間。','言葉の間が心地よく、飾らずに過ごせました。','休日の話から、意外な共通点が見つかりました。','たまに会話が止まっても、丁寧に言葉を選んでくれました。']),
     status:'new',dates:0,exclusive:0,heart:12+fit*2+tier(s)+(s.player.quirk===6?4:0),trust:int(rng,13,21),guard:int(rng,13,26),last:0,

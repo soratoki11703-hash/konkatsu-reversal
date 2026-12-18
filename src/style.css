@@ -66,7 +66,7 @@ button:active:not(:disabled){transform:translateY(3px)}
 @keyframes twinkle{0%,100%{transform:scale(.55);opacity:.5}50%{transform:scale(1);opacity:1}}
 @media(max-width:650px){
  .title-screen{padding:70px 12px 32px}
- .title-wrap{width:min(99vw,94vh);margin:2.4vh 0}
+ .title-wrap{width:min(100%,94vh);margin:2.4vh 0}
  .title-art{margin:0}
  .hero-pair{width:100%;gap:4.8vw;margin-top:6vh}
  .hero-bt{width:44vw}
@@ -178,6 +178,13 @@ body:not(.home) #stage{padding:0 18px 38px}
 .name{font-size:19px;font-weight:900}
 .name small{font-size:13px}
 .bio{font-size:13px;color:var(--muted);line-height:1.6}
+.profile-info{display:flex;gap:0 10px;flex-wrap:wrap}
+.profile-info span,.candidate .blue span{display:inline-block}
+.candidate .profile-info,.closeup .profile-info{justify-content:center}
+.candidate .profile-info span:first-child{width:100%;color:var(--ink);font-weight:800}
+.candidate .blue span+span{margin-left:4px}
+.about-me{margin:10px auto 14px;padding:10px 12px;border-radius:10px;background:#f2eafd;font-size:13px;color:#493758}
+.about-me b{display:block;font-size:12px;color:#6a4589;margin-bottom:2px}
 .candidate .bio{font-size:12px}
 .candidate .medium{width:76px}
 .bio.blue{font-size:12px;color:#685399}
@@ -765,8 +772,10 @@ body.home #scrim{display:block;background:linear-gradient(#49244329,transparent 
 @keyframes emote-blink{0%,37%,42%,100%{transform:scaleY(1)}39%{transform:scaleY(.1)}}
 @keyframes emote-pulse{50%{transform:scale(1.15) rotate(6deg)}}
 .castbook summary{cursor:pointer;padding:8px 0}
-.castbook .castdemo{margin:5px auto 14px}
-.castbook h4{font-size:15px;margin:10px 0 0}
+.castbook .castdemo{margin:6px auto 8px}
+.castbook h4{font-size:16px;margin:10px 0 0}
+.castbook article+article{border-top:1px dashed #bdadc1;margin-top:16px;padding-top:4px}
+.castbook .bio{margin-bottom:4px;font-weight:800;color:#58487a}
  
 .home .hero-bt .bust{border-color:#fff5d4;box-shadow:0 0 0 2px #e8b961,0 8px 22px #57244142}
 .star-tier{position:absolute;z-index:1;top:3%;left:3%;display:grid;place-items:center;width:21%;aspect-ratio:1;border:2px solid #fff9d2;border-radius:50%;background:linear-gradient(140deg,#ffc559,#fff9c3 42%,#f7b02e 78%,#ffc759);color:#783816;box-shadow:0 0 0 2px #be7e35,0 3px 8px #55254355,inset 0 0 0 2px #db9b44;font:italic 900 clamp(20px,3.7vh,32px)/1 Georgia,serif;text-shadow:0 1px white;pointer-events:none}

@@ -48,3 +48,6 @@ ${script}
 </body></html>
 `;
 fs.writeFileSync(path.join(__dirname,'..','index.html'),html);
+// Share the same profiles across the game, sample draws and portrait directory.
+require('./preview.cjs');
+require('./profiles.cjs');
