@@ -4,7 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const read = name => fs.readFileSync(path.join(__dirname, '..', 'src', name), 'utf8');
 const {castData, castProfiles} = new Function(read('data.js') + '\nreturn {castData, castProfiles}')();
-const byID = new Map(castData.map(([id, name]) => [id, name]));
+const byID = new Map(castData.map(([id, name, rank]) => [id, {name, rank}]));
 const ids = ['F', 'M'].flatMap(g => Array.from({length:32}, (_, i) => g + String(i+1).padStart(2,'0')));
 assert.equal(castData.length, ids.length);
 assert.deepEqual([...byID.keys()].sort(), ids);
@@ -23,11 +23,11 @@ assert.equal(pictures.size, 128);
 assert.equal(new Set(pictures.values()).size, 128);
 const esc = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function card(id) {
-  const name = byID.get(id);
+  const {name, rank} = byID.get(id);
   const [age, height, job, salary, hobby, quote] = castProfiles[id];
   for (const text of [name, job, hobby, quote]) assert.ok(typeof text === 'string' && text.trim(), id);
   for (const n of [age, height, salary]) assert.ok(Number.isInteger(n) && n > 0, id);
-  const pair = [['daily','日常の一枚'], ['studio','相談所の写真']].map(([kind, label]) => {
+  const pair = [['daily','日常の一枚・'+rank+'ランク'], ['studio','相談所の写真']].map(([kind, label]) => {
     const image = pictures.get(kind + id);
     assert.ok(image, 'No ' + kind + ' image for ' + id);
     return `<span><img class="${kind}" loading="lazy" decoding="async" width="434" height="434" src="${image}" alt="${esc(name)}の${label}"><small>${label}</small></span>`;
@@ -120,11 +120,11 @@ dialog .photos{cursor:zoom-out}
 <header class="intro">
 <div class="brand"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21C8 17 1 13 1 7A6 6 0 0 1 12 4A6 6 0 0 1 23 7C23 13 16 17 12 21Z" fill="#ff7394" stroke="#53253f" stroke-width="1.5"/></svg>婚活リバーサル！</div>
 <h1>64人のプロフィール</h1>
-<p>日常の一枚と相談所の写真を並べました。<br>写真を選ぶと拡大できます。</p>
+<p>初期ランクは日常の一枚の印象です。<br>「Sランク」などで検索でき、写真を押すと拡大します。</p>
 </header>
 <div class="tools">
  <fieldset aria-label="性別"><button value="" aria-pressed="true">全員</button><button value="F" aria-pressed="false">女性</button><button value="M" aria-pressed="false">男性</button></fieldset>
- <input type="search" id="search" aria-label="名前・職業・趣味・IDで検索" placeholder="名前・職業・趣味で検索" autocomplete="off">
+ <input type="search" id="search" aria-label="名前・職業・趣味・初期ランク・IDで検索" placeholder="名前・職業・趣味など" autocomplete="off">
  <select id="sort" aria-label="並べ替え">
   <option value="id">ID順</option>
   <option value="age">年齢の低い順</option><option value="-age">年齢の高い順</option>
@@ -168,6 +168,11 @@ function refresh() {
 }
 el('fieldset').onclick = e => { if (e.target.tagName === 'BUTTON') {gender=e.target.value;refresh()} };
 search.oninput = sort.onchange = refresh;
+const initialRank = new URLSearchParams(location.search).get('rank');
+if (initialRank && /^[SABCDEF]$/i.test(initialRank)) {
+  search.value = initialRank.toUpperCase() + 'ランク';
+  refresh();
+}
 el('#clear').onclick = () => { gender = search.value = ''; sort.value = 'id'; refresh(); search.focus() };
 grid.onclick = e => {
   const photos = e.target.closest('.photos');

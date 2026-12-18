@@ -10,8 +10,9 @@ const run = new Function('assert', 's', '"use strict";\n' + source + '\n(' + tes
 run(assert);
 
 function tests() {
-  function enroll(seed, g) {
+  function enroll(seed, g, ageMode = 'near') {
     const s = initGame(seed, g);
+    s.ageMode = ageMode;
     assert.equal(s.phase, 'drawn');
     shoot(s);
     assert.equal(s.phase, 'profile');
@@ -66,8 +67,8 @@ function tests() {
   assert.equal(seenCards.size, 64);
   const partners = new Set();
   for (const g of ['m','f']) {
-    const s = enroll(7349, g);
-    assert.deepEqual([s.player.salary, s.fund], g === 'm' ? [480, 240000] : [360, 180000]);
+    const s = enroll(7349, g, 'all');
+    assert.deepEqual([s.player.salary, s.fund], g === 'm' ? [620, 310000] : [420, 210000]);
     for(let i=0; i<6; i++) {
       board(s);
       for(const c of s.people) {
@@ -384,7 +385,7 @@ function tests() {
   }
 
   for (const g of ['f', 'm']) {
-    const start = enroll(7349, g);
+    const start = enroll(7349, g, 'all');
     assert.equal(start.birth, 0);
     assert.equal(start.photo, 0);
     const win = play(start, true);
@@ -394,19 +395,19 @@ function tests() {
     assert.deepEqual(win.moves, g === 'f'
       ? ['223', '434', '221', '122', '141', '254', '235']
       : ['354', '532', '525', '122', '435', '335', '141']);
-    const auto = play(enroll(7349, g), true, true);
+    const auto = play(enroll(7349, g, 'all'), true, true);
     assert.deepEqual(auto.days, [18, 28, 38, 58, 78]);
     assert.deepEqual(auto.ranks, ['D', 'B', 'A', 'S', 'S']);
     assert.deepEqual(auto.moves, g === 'f'
       ? ['223', '434', '221', '353', '235']
       : ['354', '532', '525', '141', '141']);
-    const loss = play(enroll(7349, g), false);
+    const loss = play(enroll(7349, g, 'all'), false);
     assert.deepEqual(loss.moves.slice(0, 3), g === 'f' ? ['434', '241', '353'] : ['231', '343', '351']);
     assert.deepEqual(loss.ranks.slice(0, 3), ['F', 'F', 'F']);
     assert.deepEqual(loss.guards.slice(0, 3), g === 'f' ? [38, 70, 100] : [39, 66, 96]);
     assert.deepEqual(loss.partners.slice(0, 3), Array(3).fill(g === 'f' ? '博' : '緑'));
     assert.notEqual(loss.partners[3], loss.partners[2]);
-    const top = enroll(4, g);
+    const top = enroll(4, g, 'all');
     assert.equal(top.birth, 6);
     const fall = play(top, false);
     const untilF = fall.ranks.indexOf('F') + 1;
@@ -422,7 +423,7 @@ function tests() {
       : ['葵', '葵', '葵', '夏美', '夏美', '夏美', '環']);
 
     for (let seed = 1; seed <= 50; seed++) {
-      const s = enroll(seed, g), seen = [];
+      const s = enroll(seed, g, 'all'), seen = [];
       for (let wave = 0; wave < 6; wave++) {
         board(s);
         const faces = s.people.map(p => p.cast);

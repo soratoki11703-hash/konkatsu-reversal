@@ -56,7 +56,7 @@ function initGame(seed,g,challenge=false,prior=null){
  rng(); // Former photo roll. The actual studio bonus is resolved in shoot().
  let fund=10000*Math.round(player.salary*int(rng,5,13)*.01);
  let s={v:1,seed,challenge,player,birth,photo,score:photo*TIER_STEP+4,peak:photo,low:photo,day:1,cash:fund,fund,spent:0,
- tierHistory:[{day:1,tier:birth,title:'運命ガチャ'}],introduced:0,
+ tierHistory:[{day:1,tier:birth,title:'運命ガチャ'}],ageMode:'near',introduced:0,
  wave:0,people:[],phase:'drawn',focus:-1,selected:[],meet:[],want:[],steadyCount:0,autoDates:false,
  stats:{met:0,dated:0,dates:0,autoDates:0,turns:0,hits:0,wrong:0,missRow:0,combo:0,hints:0,types:[0,0,0,0,0],mem:0,attempts:0,loss:0},
  events:[],bag:{},notice:'',plan:0,ring:0,review:false};
@@ -65,7 +65,9 @@ function initGame(seed,g,challenge=false,prior=null){
 }
 function replayGame(s,opposite){
  const g=opposite?(female(s)?'m':'f'):s.player.g;
- return initGame(s.seed,g,s.challenge,opposite?null:s)
+ const replay=initGame(s.seed,g,s.challenge,opposite?null:s);
+ if(s.ageMode==='all')replay.ageMode='all';
+ return replay
 }
 function shoot(s){
  if(s.phase!=='drawn')return;
@@ -91,26 +93,51 @@ function tick(s,n){
   s.cash+=Math.round(s.player.salary/20)*1000;pay(s,10000)
  }
 }
+function nearAge(deck,age,size){
+ const gap=i=>Math.abs(castProfiles[castIds[i]][0]-age);
+ const nearest=deck.slice().sort((a,b)=>gap(a)-gap(b));
+ const close=deck.filter(i=>gap(i)<=5);
+ if(close.length<3)close.push(...nearest.slice(close.length,3));
+ const radius=gap(nearest[size-1])<=8?8:10;
+ const others=deck.filter(i=>gap(i)<=radius&&!close.includes(i));
+ const nearCount=Math.min(close.length,Math.max(Math.round(size*.75),size-others.length));
+ return [...close.slice(0,nearCount),...others.slice(0,size-nearCount)]
+}
+function introductions(s,g,size,offset){
+ // Each preference keeps its own queue. Old saves used the full deck only.
+ if(!s.introDecks){
+   const order=shuffle(prng(s.seed+715),pools[g]),start=offset%order.length;
+   s.introDecks={near:order,all:order.slice(start).concat(order.slice(0,start))}
+ }
+ const deck=s.introDecks[s.ageMode];
+ // Don't reintroduce a just-declined partner, even after a change of mode.
+ const last=new Set((s.meet??[]).map(id=>byId(s,id)?.cast));
+ const eligible=deck.filter(i=>!last.has(i));
+ const picks=s.ageMode==='near'&&Number.isFinite(s.player.age)
+   ?nearAge(eligible,s.player.age,size):eligible.slice(0,size);
+ s.introDecks[s.ageMode]=deck.filter(i=>!picks.includes(i)).concat(picks);
+ return picks
+}
 function board(s){
  delete s.autoStory;s.autoDates=false;
+ if(s.ageMode!=='all')s.ageMode='near';
  let rng=prng(s.seed+7919*(++s.wave)),g=female(s)?'m':'f',n=female(s)?cap(1+tier(s)+int(rng,0,2),1,8):0;
- s.incoming=n;s.people=[];s.selected=[];s.want=[];s.meet=[];s.focus=-1;
- const deck=shuffle(prng(s.seed+715),pools[g]);
- const qty=Math.max(6,n+2);
- skipOldRolls(rng,11); // The retired twelve-entry hobby shuffle.
  // A wave reserves ten IDs, but only the profiles actually shown consume the deck.
  const offset=s.introduced??(s.wave-1)*10;
+ const deck=introductions(s,g,Math.max(6,n+2),offset),qty=deck.length;
+ s.incoming=Math.min(n,qty);s.people=[];s.selected=[];s.want=[];s.meet=[];s.focus=-1;
  s.introduced=offset+qty;
+ skipOldRolls(rng,11); // The retired twelve-entry hobby shuffle.
  for(let i=0;i<qty;i++){
    let id=(s.wave-1)*10+i,seed=int(rng,121,15678920);
    const pref=int(rng,0,styles.length-1),fit=int(rng,0,3);
    rng(); // Former independent rank roll. Keep subsequent partner attributes reproducible.
-   const cast=deck[(offset+i)%deck.length],rank=castRanks[cast];
+   const cast=deck[i],rank=castRanks[cast];
    const face=int(rng,1,999999);
    skipOldRolls(rng,4);
    const c={id,seed,cast,name:castNames[cast],face,g,...profileFor(cast),
     rank,style:pref,trait:int(rng,0,ntraits.length-1),favorite:int(rng,0,3),wish:int(rng,0,4),
-    ...dealMemories(rng,seed),inbound:i<n,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
+    ...dealMemories(rng,seed),inbound:i<s.incoming,meetRoll:int(rng,0,99),yesRoll:int(rng,0,99),fit,
     intro:pick(rng,['お茶を飲むのも忘れて、趣味の話で盛り上がりました。','帰り際、緊張がほどけてやっと笑顔が見えました。','お互いの仕事の話をしているうちに、あっという間に一時間。','言葉の間が心地よく、飾らずに過ごせました。','休日の話から、意外な共通点が見つかりました。','たまに会話が止まっても、丁寧に言葉を選んでくれました。']),
     status:'new',dates:0,exclusive:0,heart:12+fit*2+tier(s)+(s.player.quirk===6?4:0),trust:int(rng,13,21),guard:int(rng,13,26),last:0,
     hGoal:int(rng,42,50),tGoal:int(rng,42,50),tempo:int(rng,1,3),mood:shuffle(rng,[0,1,2]),clues:[],promises:0,seen:[],lost:''};

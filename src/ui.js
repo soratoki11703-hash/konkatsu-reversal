@@ -48,6 +48,14 @@ function toolbar(){
  <div class="row wallet">${icon('yen')}<span>${s.cash.toLocaleString('ja-JP')}</span></div>
  <div class="row timeleft">${icon('time')}<span><small>残り</small> ${180-s.day}<small> 日</small></span></div></div>`
 }
+function agePreference(){
+ const wide=s.ageMode==='all';
+ const option=(mode,label,chosen)=>btn('age/'+mode,(chosen?icon('check'):'')+label,'',false,'aria-pressed="'+chosen+'"');
+ return `<div class="age-pref">
+ <b>紹介してほしいお相手</b>
+ <div role="group" aria-label="お相手の年齢">${option('near','同年代を優先',!wide)}${option('all','年齢を問わない',wide)}</div>
+ <p aria-live="polite">${wide?'年齢差にかかわらず、幅広くご紹介します。':s.player.age+'歳のあなたと、年齢差が5歳以内の方を優先してご紹介します。'}</p></div>`
+}
 function profile(){
  let p=s.player;
  return `<div class="slim">${title('03　／　相談所','プロフィール写真が完成！',s.photo>s.birth?'第一印象がアップしました！':s.birth===6?'最高ランクのSをキープ！':'ランクはそのまま。ここからは会話で勝負！')}
@@ -58,6 +66,7 @@ function profile(){
  </div>
  ${s.photo>s.birth?'<div class="bonus">✦　'+RANK[s.birth]+' → '+RANK[s.photo]+'　ランクアップ！　✦</div>':''}<h2 class="center">${p.name} <small>${p.job}　／　婚活資金 ${cash(s.fund)}</small></h2>
  ${stats(p)}${aboutMe(p)}${traits(p)}
+ ${agePreference()}
  </div>
  ${action(key('find',female(s)?'届いた申し込みを見る '+icon('next'):'お相手を選ぶ '+icon('next')))}
  <p class="caption">第一印象と会話で変動。最低 F 〜 最高 S。</p></div>`
@@ -67,10 +76,14 @@ function brief(c){
 }
 function listBoard(){
  const n=s.selected.length,min=minPicks(s),f=female(s);
- return title('MATCHING　／　第'+s.wave+'期',f?'お見合いのお誘いが'+s.incoming+'件':'お見合いを申し込む',f?'会いたい人を1〜3人選択。自分から申し込んでもOK。':'気になる人を3人選択。仲人が日程を調整します。')+
+ const mode=s.ageMode==='near'?'同年代を優先':'年齢を問わない';
+ const help=f?'会いたい人を1〜3人選択。'+(s.incoming<s.people.length?'自分から申し込んでもOK。':''):'気になる人を3人選択。仲人が日程を調整します。';
+ return title('第'+s.wave+'期　／　あなたは'+s.player.age+'歳　／　'+mode,f?'お見合いのお誘いが'+s.incoming+'件':'お見合いを申し込む',help)+
  `<div class="directory">${s.people.map(c=>{
-   let checked=s.selected.includes(c.id);
+   const checked=s.selected.includes(c.id),gap=c.age-s.player.age;
+   const age=gap===0?'同い年':Math.abs(gap)+'歳'+(gap>0?'上':'下');
    return '<div class="cast-slot">'+btn('pick/'+c.id,`<div class="select-top">${badge(c.inbound?'お誘い':'紹介',c.inbound?'rose':'aqua')}<span class="boxcheck">${checked?icon('check'):''}</span></div>
+   <span class="age-gap">${age}</span>
    <div class="flexcard">${pic(c,'medium')}<div>${brief(c)}<div class="bio blue"><span>${styles[c.style][0]}</span> <span>${c.hobby[0]}</span></div></div></div>
    <div class="quote-small">${c.hobby[1]}</div>`,'sheet candidate '+(checked?'chosen':''),false,'aria-pressed="'+checked+'"')+btn('zoom/'+c.id,icon('zoom'),'zoom',false,'aria-label="'+c.name+'さんの顔を拡大"')+'</div>'
  }).join('')}</div>
@@ -150,7 +163,7 @@ function hubView(){
   ${ser&&s.autoDates&&c.exclusive===1?'<small>次のデートのあと、3回目は自動で10日進みます。</small>':''}
   <div class="row optrow">${btn('memo/'+c.id,'相手メモ','link')}${btn('split/'+c.id,'交際終了','link faint')}<div class="grow"></div>${key('place/'+c.id,'デート '+icon('next'),yes?'white compact':'compact',s.day+10>180)}${yes?key((ser?'proposal/':'commit/')+c.id,ser?'婚約へ':'真剣交際へ','pink compact'):''}</div></article>`
  }).join('')}</div>
- ${!a.length?guide('お相手探しに戻りましょう。前回の経験も、あなたのティアに反映されています。')+action(key('find','新しいお相手を探す '+icon('next'))):!ser?'<div class="backline">'+btn('fresh','今の仮交際を終了して、別のお相手を探す','subtle')+'</div>':''}</div>`
+ ${!a.length?guide('お相手探しに戻りましょう。前回の経験も、あなたのティアに反映されています。')+agePreference()+action(key('find','新しいお相手を探す '+icon('next'))):!ser?'<div class="backline">'+btn('fresh','今の仮交際を終了して、別のお相手を探す','subtle')+'</div>':''}</div>`
 }
 
 
@@ -385,12 +398,13 @@ function showHelp(){
  const startFunds=g=>{const {player:p,fund}=initGame(7349,g);return p.name+'　年収'+p.salary+'万円・資金'+fund/10000+'万円'};
  dialog('遊び方',`<div class="help">
  <h3>180日以内に、二人で婚約しよう</h3>${guide('担当プランナーのこはるです。お見合いの日程を調整したり、デート中に「仲人に相談」でお返事のヒントをお伝えしたりします。')}<p>性別を選び、運命ガチャで主人公を決定。演出はスキップできます。相談所で身だしなみを整えて撮影すると、S未満なら通常10％、写真映えの特性があれば20％の確率で1ティア上がります。Fは最低、Sは最高。入会後の会話で何度でも変わります。</p>
- ${!s?`<details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>主人公と出会いを固定した再現用のガチャです。結果は会話と行動次第。通常プレイと同じルールです。</p>
+ ${!s?`<details class="sample"><summary>同じ条件で逆転・転落に挑戦</summary><p>主人公と出会いを固定した再現用のガチャです。攻略メモと同じ相手に会うには、撮影後の「年齢を問わない」をそのままにしてください。</p>
 <div class="scenario"><b>Fランクからの逆転</b><p>初期 F → 撮影後 F<br>${startFunds('f')}<br>${startFunds('m')}</p>
 <div class="row">${sample('f',7349)}${sample('m',7349)}</div></div>
 <div class="scenario"><b>最高ティアを守れる？</b><p>初期 S → 撮影後 S　／　すれ違いが続くと転落も</p>
 <div class="row">${sample('f',4)}${sample('m',4)}</div></div></details>`:''}
- ${castBook()}<h3>01　お見合いから婚約まで</h3><p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込みます。</p>
+ ${castBook()}<h3>01　お見合いから婚約まで</h3><p>撮影後と、交際を終えて次のお相手を探すときに、紹介の条件を選べます。「同年代を優先」は年齢差5歳以内の方が中心です。「年齢を問わない」は全世代が対象です。</p>
+ <p>女性はお誘いと紹介から1〜3人、男性は紹介から3人に申し込みます。</p>
  ${relationshipSteps()}
  <h3>02　しぐさから気持ちを読む</h3>
  <p>デートは1回10日で${TALKS_PER_DATE}問。セリフとしぐさを見て、聞く・提案・好意・待つ・本音の5つから選びます。気持ちが通じる返事は2つ。急いで答えを出さずに待つことや、迷いを素直に話すことも大切です。</p>
@@ -534,7 +548,12 @@ function route(raw){
   case 'self':self();return;
   case 'home':stopSounds();home();return;
   case 'sample':if(saved)return confirmBox('同じ条件で挑戦しますか？','進行中のデータは上書きされます。','挑戦する','fixed/'+x);
-  case 'fixed':start(x[0],false);playDraw(initGame(+x.slice(1),x[0]));return;
+  case 'fixed':{
+    start(x[0],false);
+    const game=initGame(+x.slice(1),x[0]);
+    game.ageMode='all';
+    playDraw(game);return
+  }
   case 'new':if(saved){sound('tick');return confirmBox('新しい人生を始めますか？','進行中のデータは新しいプレイで上書きされます。','始める','start/'+x)}
   case 'start':sound('start');start(x);return;
   case 'resume':s=saved;break;
@@ -548,7 +567,12 @@ function route(raw){
   case 'reveal':finishDraw(true);return;
   case 'welcome':if(s?.phase==='drawn'){stopSounds();sound('tick');welcome()}return;
   case 'shoot':if(s?.phase!=='drawn')return;stopSounds();shoot(s);sound(s.photo>s.birth?'photoUp':'photo');break;
-  case 'find':if(s.phase!=='profile'&&!(s.phase==='hub'&&!active(s).length))return;board(s);break;
+  case 'age':case 'find':
+    if(s.phase!=='profile'&&!(s.phase==='hub'&&!active(s).length))return;
+    if(a==='find'){board(s);break}
+    if(!['near','all'].includes(x))return;
+    s.ageMode=x;render(true);
+    $('stage').querySelector('.age-pref [aria-pressed="true"]').focus({preventScroll:true});return;
   case 'pick':case 'want':{
    let list=a==='pick'?s.selected:s.want;
    if(list.includes(n))list.splice(list.indexOf(n),1);
@@ -562,7 +586,7 @@ function route(raw){
   case 'skip':sendReplies(s);break;
   case 'hub':hub(s);break;
   case 'fresh':return confirmBox('お相手を探し直す',s.day+77>180?'残り日数が足りないため、現在の交際を終えると活動終了になります。':'現在の仮交際はすべて終わります。','交際を終える','again');
-  case 'again':active(s).forEach(c=>split(s,c,'新しいご縁を探すことに。'));hub(s);if(s.phase!=='end')board(s);break;
+  case 'again':active(s).forEach(c=>split(s,c,'新しいご縁を探すことに。'));hub(s);break;
   case 'zoom':return closeUp(byId(s,n));
   case 'memo':memo(byId(s,n));return;
   case 'split':return confirmBox(byId(s,n).name+'さんとの交際を終了？','仲人がお断りを伝えます。'+(s.day+77>180&&active(s).length===1?'ほかのご縁を探す日数が足りず、今回の活動は終わります。':'この相手との交際には戻れません。'),'終了する','part/'+n);
